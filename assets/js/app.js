@@ -207,10 +207,25 @@
       bar.hidden = false;
     }
     if (input) {
-      input.classList.remove('is-corrected');
+      input.classList.remove('is-corrected', 'is-rejected');
       // Force reflow so rapid consecutive corrections re-flash cleanly.
       void input.offsetWidth;
       input.classList.add('is-corrected');
+    }
+  }
+
+  function showRejectNotice(submittedText, message) {
+    const bar = document.getElementById('suggest-bar');
+    const input = document.getElementById('answer-input');
+    if (bar) {
+      const label = submittedText ? `<strong>“${escapeHtml(submittedText)}”</strong> — ` : '';
+      bar.innerHTML = `<div class="reject-notice" role="status">${label}${escapeHtml(message || 'Not recognized — try another answer!')}</div>`;
+      bar.hidden = false;
+    }
+    if (input) {
+      input.classList.remove('is-corrected', 'is-rejected');
+      void input.offsetWidth;
+      input.classList.add('is-rejected');
     }
   }
 
@@ -731,7 +746,7 @@
       input.addEventListener('input', () => {
         if (input.value.trim().toLowerCase() !== state.autocorrectConfirmed) {
           clearAutocorrectNotice(true);
-          input.classList.remove('is-corrected');
+          input.classList.remove('is-corrected', 'is-rejected');
         }
       });
       form.addEventListener('submit', (e) => {
@@ -806,16 +821,48 @@
         return;
       }
 
+      if (state.timer.expired && state.activeGame && !state.activeGame.verdict) {
+        state.submitting = false;
+        setTimeout(() => handleSubmitAnswer(true), 0);
+        return;
+      }
+
       if (submitBtn) submitBtn.disabled = false;
     }
 
     clearAutocorrectNotice(true);
-    stopTimer();
-    if (input) input.disabled = true;
+    if (timedOut) {
+      stopTimer();
+      if (input) input.disabled = true;
+    }
     if (submitBtn) submitBtn.disabled = true;
 
     try {
       const res = await API.submitAnswer(state.activeGame.sessionToken, answerText, timedOut);
+
+      // Invalid or duplicate answer while time remains: keep prompt & timer alive.
+      if (res.retry) {
+        if (state.timer.expired && state.activeGame && !state.activeGame.verdict) {
+          setTimeout(() => handleSubmitAnswer(true), 0);
+          return;
+        }
+        state.autocorrectConfirmed = '';
+        if (input) {
+          input.disabled = false;
+          input.value = '';
+          input.focus();
+        }
+        if (submitBtn) submitBtn.disabled = false;
+        Audio.verdict(res.status, null);
+        showRejectNotice(res.submitted_text || answerText, res.message);
+        Sea.setCompanionText(res.status === 'duplicate' ? 'already used' : 'try again', 1800);
+        announce(res.message || 'Not recognized. Try another answer.');
+        return;
+      }
+
+      stopTimer();
+      if (input) input.disabled = true;
+
       state.activeGame.totalScore = res.total_score;
       state.activeGame.verdict = res;
       state.activeGame.history.push({ status: res.status, rarity_tier: res.rarity_tier });

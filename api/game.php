@@ -357,6 +357,23 @@ try {
 
                 $evaluation = ScoringEngine::evaluateAnswer($pdo, $questionId, $rawAnswer, $difficulty, $usedAnswerIds);
                 $submittedStore = $rawAnswer;
+
+                // Keep the prompt alive on invalid or duplicate answers while time remains.
+                if ($evaluation['status'] !== 'valid') {
+                    $pdo->rollBack();
+                    $remainingMs = max(0, $limitMs - $elapsedMs);
+                    jsonResponse([
+                        'retry' => true,
+                        'question_number' => $questionNumber,
+                        'total_questions' => $totalQuestions,
+                        'submitted_text' => $submittedStore,
+                        'status' => $evaluation['status'],
+                        'remaining_ms' => $remainingMs,
+                        'message' => $evaluation['status'] === 'duplicate'
+                            ? 'Already used earlier in this dive — try another!'
+                            : 'Not recognized — try another answer!',
+                    ]);
+                }
             }
 
             $insertAns = $pdo->prepare(

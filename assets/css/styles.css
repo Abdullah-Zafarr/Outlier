@@ -1375,9 +1375,39 @@ body.is-deep .krill-logo--compact {
   color: var(--gold);
 }
 
+.reject-notice {
+  padding: 7px 12px;
+  background: rgba(24, 12, 22, 0.97);
+  border: 1px solid var(--coral);
+  color: var(--ink);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 18px rgba(2, 8, 18, 0.55);
+}
+
+.reject-notice strong {
+  color: var(--coral);
+}
+
 .transmission-input.is-corrected {
   border-color: var(--gold);
   box-shadow: 0 0 22px rgba(247, 201, 72, 0.32);
+}
+
+.transmission-input.is-rejected {
+  border-color: var(--coral);
+  box-shadow: 0 0 22px rgba(255, 107, 107, 0.36);
+  animation: inputShake 240ms ease;
+}
+
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  55% { transform: translateX(6px); }
+  80% { transform: translateX(-3px); }
 }
 
 @media (max-width: 600px) {
