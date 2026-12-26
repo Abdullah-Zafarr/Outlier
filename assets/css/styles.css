@@ -3,8 +3,9 @@
 :root,
 [data-theme="dark"] {
   --bg-base: #070B18;
-  --surface-nav: rgba(13, 20, 38, 0.78);
-  --surface-card: rgba(15, 23, 44, 0.86);
+  --surface-nav: rgba(13, 20, 38, 0.65);
+  --surface-card: rgba(10, 16, 32, 0.24);
+  --surface-card-glass: rgba(8, 13, 28, 0.14);
   --surface-card-solid: #10182E;
   --surface-elevated: rgba(22, 33, 61, 0.92);
   --surface-input: rgba(8, 13, 28, 0.92);
@@ -47,8 +48,9 @@
 
 [data-theme="light"] {
   --bg-base: #EEF2FA;
-  --surface-nav: rgba(255, 255, 255, 0.84);
-  --surface-card: rgba(255, 255, 255, 0.90);
+  --surface-nav: rgba(255, 255, 255, 0.72);
+  --surface-card: rgba(255, 255, 255, 0.36);
+  --surface-card-glass: rgba(255, 255, 255, 0.22);
   --surface-card-solid: #FFFFFF;
   --surface-elevated: rgba(248, 250, 252, 0.96);
   --surface-input: #FFFFFF;
@@ -1063,12 +1065,13 @@ svg {
   width: min(560px, 100%);
   padding: 36px 34px;
   border-radius: var(--radius-lg);
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-card);
+  background: var(--surface-card-glass);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow: var(--shadow-sm);
   text-align: center;
+  text-shadow: 0 2px 14px rgba(4, 7, 18, 0.85);
   transition: opacity 220ms ease, transform 220ms var(--ease);
 }
 
@@ -1142,21 +1145,68 @@ svg {
   color: var(--ink-dim);
 }
 
+/* Floating Final Summary Intro shown during the final mission replay */
+.final-summary-intro {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 16px 24px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card-glass);
+  border: 1px solid var(--border-subtle);
+  text-shadow: 0 2px 14px rgba(4, 7, 18, 0.85);
+  animation: fadeUp 260ms var(--ease);
+}
+
+.final-summary-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+
+.final-summary-headline {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.4vw, 30px);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.final-summary-sub {
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+[data-theme="light"] .final-summary-intro {
+  text-shadow: none;
+}
+
 /* Verdict Card */
 .verdict-card {
   width: min(540px, 100%);
   padding: 28px 30px;
   border-radius: var(--radius-lg);
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-card);
+  background: var(--surface-card-glass);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow: var(--shadow-sm);
+  text-shadow: 0 2px 14px rgba(4, 7, 18, 0.85);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 8px;
   animation: fadeUp 260ms var(--ease);
+}
+
+[data-theme="light"] .question-card,
+[data-theme="light"] .verdict-card {
+  text-shadow: none;
 }
 
 @keyframes fadeUp {
@@ -1487,12 +1537,13 @@ svg {
 
 /* ---------- Results, Tables, Stats ---------- */
 .terminal-card {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--surface-card-glass);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 26px;
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1588,8 +1639,12 @@ svg {
   gap: 14px;
   padding: 14px 16px;
   border-radius: var(--radius-md);
-  background: var(--surface-input);
+  background: rgba(8, 13, 28, 0.36);
   border: 1px solid var(--border-subtle);
+}
+
+[data-theme="light"] .breakdown-row {
+  background: rgba(255, 255, 255, 0.48);
 }
 
 .breakdown-num {

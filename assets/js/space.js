@@ -4,12 +4,12 @@
   'use strict';
 
   const PLANETS = [
-    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.215, yFrac: 0.905, radius: 17 },
-    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.145, yFrac: 0.62,  radius: 27 },
-    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.22,  yFrac: 0.36,  radius: 31 },
-    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.44,  yFrac: 0.725, radius: 54 },
-    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.745, yFrac: 0.615, radius: 44, isWide: true },
-    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.835, yFrac: 0.245, radius: 29 },
+    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.20,  yFrac: 0.91,  radius: 24 },
+    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.22,  yFrac: 0.62,  radius: 38 },
+    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.23,  yFrac: 0.27,  radius: 44 },
+    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.52,  yFrac: 0.78,  radius: 74 },
+    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.74,  yFrac: 0.68,  radius: 60, isWide: true },
+    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.86,  yFrac: 0.22,  radius: 40 },
   ];
 
   const TIER_TO_PLANET = {};
@@ -128,10 +128,10 @@
           outlier:    [523, 659, 784, 1046],
         };
         const notes = chords[tierKey] || chords.schooler;
-        rocketRumble(2.1);
-        tone(120, 0.7, 'sawtooth', 0.025, 0.05, 340);
+        rocketRumble(3.15);
+        tone(120, 0.75, 'sawtooth', 0.025, 0.05, 340);
         notes.forEach((n, idx) => {
-          tone(n, 0.42, 'sine', 0.045, 1.55 + idx * 0.11);
+          tone(n, 0.44, 'sine', 0.045, 2.75 + idx * 0.11);
         });
       },
       verdict(status, tierKey) {
@@ -192,7 +192,7 @@
       active: false,
       cinematic: false,
       elapsed: 0,
-      duration: 2.8,
+      duration: 3.7,
       targetKey: null,
       landedKey: null,
       ignitionPulse: 0,
@@ -213,7 +213,7 @@
     }
 
     function getSunPos() {
-      const r = Math.max(104, Math.min(172, Math.min(width, height) * 0.215));
+      const r = Math.max(96, Math.min(160, Math.min(width, height) * 0.20));
       return {
         x: width * 0.015,
         y: height * 0.945,
@@ -223,16 +223,17 @@
 
     function getPlanetPos(planet) {
       const sun = getSunPos();
+      const minY = Math.max(134, 88 + planet.radius * getScale() * 1.15);
       const baseX = width * planet.xFrac;
-      const baseY = Math.max(134, height * planet.yFrac);
+      const baseY = Math.max(minY, height * planet.yFrac);
       const dist = Math.hypot(baseX - sun.x, baseY - sun.y);
       const baseAng = Math.atan2(baseY - sun.y, baseX - sun.x);
       // Gentle slow orbital breathing
-      const drift = Math.sin(elapsed * 0.10 + planet.xFrac * 10) * 0.006;
+      const drift = Math.sin(elapsed * 0.10 + planet.xFrac * 10) * 0.005;
       const ang = baseAng + drift;
       return {
         x: sun.x + Math.cos(ang) * dist,
-        y: Math.max(128, sun.y + Math.sin(ang) * dist),
+        y: Math.max(minY, sun.y + Math.sin(ang) * dist),
         dist,
         angle: ang,
       };
@@ -359,8 +360,9 @@
     function getFlyProgress() {
       if (!flight.active) return flight.landedKey ? 1 : 0;
       const norm = Math.min(1, flight.elapsed / flight.duration);
-      const ignitionEnd = flight.cinematic ? 0.25 : 0.08;
-      const flyEnd = flight.cinematic ? 0.84 : 0.98;
+      // With 3.7s total: 0..0.19 (0.7s ignition) -> 0.19..0.87 (2.5s flight) -> 0.87..1.0 (0.5s arrival/zoom-out)
+      const ignitionEnd = flight.cinematic ? 0.19 : 0.08;
+      const flyEnd = flight.cinematic ? 0.87 : 0.98;
       if (norm <= ignitionEnd) return 0;
       if (norm >= flyEnd) return 1;
       return easeInOutCubic((norm - ignitionEnd) / (flyEnd - ignitionEnd));
@@ -635,15 +637,15 @@
         const flyT = getFlyProgress();
         const pt = getFlightPoint(flyT, targetPlanet);
 
-        // Compute fire blast intensity: roars up during ignition, full blaze in flight, throttles down on arrival
+        // Compute fire blast intensity: roars up during ignition, full blaze across the 2.5s flight, throttles down on arrival
         let fireIntensity = 0;
         if (flight.cinematic) {
-          if (norm < 0.25) {
-            fireIntensity = 0.45 + (norm / 0.25) * 0.85;
-          } else if (norm < 0.80) {
+          if (norm < 0.19) {
+            fireIntensity = 0.45 + (norm / 0.19) * 0.85;
+          } else if (norm < 0.84) {
             fireIntensity = 1.15;
           } else {
-            fireIntensity = Math.max(0, 1.15 * (1 - (norm - 0.80) / 0.16));
+            fireIntensity = Math.max(0, 1.15 * (1 - (norm - 0.84) / 0.14));
           }
         } else {
           fireIntensity = norm < 0.88 ? 0.95 : Math.max(0, (1 - norm) / 0.12);
@@ -687,29 +689,29 @@
         }
 
         // Slight vibration during ignition roar at the Sun
-        const vib = (flight.cinematic && norm < 0.26) ? 1.8 : 0;
+        const vib = (flight.cinematic && norm < 0.20) ? 1.8 : 0;
         const rx = pt.x + (Math.random() - 0.5) * vib;
         const ry = pt.y + (Math.random() - 0.5) * vib;
         drawSpaceship(rx, ry, pt.heading, fireIntensity);
 
         // Update cinematic camera targets:
-        // Zoom tight into the Sun ignition -> track the rocket mid-flight -> zoom smoothly back out on arrival
+        // Zoom tight into the Sun ignition -> track the rocket across the 2.5s flight -> zoom smoothly back out on arrival
         if (flight.cinematic) {
-          if (norm < 0.25) {
+          if (norm < 0.19) {
             cam.targetZoom = 2.45;
             const sun = getSunPos();
             cam.targetX = (sun.x + pt.x) * 0.5 + 36;
             cam.targetY = (sun.y + pt.y) * 0.5 - 24;
-            cam.shake = 2.6 * (norm / 0.25);
-          } else if (norm < 0.80) {
-            const midFrac = (norm - 0.25) / 0.55;
-            cam.targetZoom = 2.45 - midFrac * 0.72; // 2.45x -> 1.73x while tracking flight
+            cam.shake = 2.6 * (norm / 0.19);
+          } else if (norm < 0.85) {
+            const midFrac = (norm - 0.19) / 0.66;
+            cam.targetZoom = 2.45 - midFrac * 0.75; // 2.45x -> 1.70x while tracking flight
             cam.targetX = pt.x;
             cam.targetY = pt.y;
             cam.shake = 1.2 * (1 - midFrac);
           } else {
-            const outFrac = (norm - 0.80) / 0.20;
-            cam.targetZoom = 1.73 - outFrac * 0.73; // smoothly eases back to 1.0x
+            const outFrac = (norm - 0.85) / 0.15;
+            cam.targetZoom = 1.70 - outFrac * 0.70; // smoothly eases back to 1.0x
             cam.targetX = pt.x + (width * 0.5 - pt.x) * easeOutCubic(outFrac);
             cam.targetY = pt.y + (height * 0.5 - pt.y) * easeOutCubic(outFrac);
             cam.shake = 0;

@@ -8,7 +8,7 @@
   const Audio = window.OutlierAudio;
 
   const POINTS_PER_AU = 10;
-  const LAUNCH_DURATION_MS = 2850;
+  const LAUNCH_DURATION_MS = 3700;
 
   const TIER_INFO = {
     plankton:   { label: 'MERCURY',         short: 'MERCURY', note: 'Barely left the Sun. Super common pick.', planet: 'mercury' },
@@ -41,6 +41,7 @@
     showSignalGuide: false,
     heroSampleIdx: 5,
     activeGame: null,
+    justCompletedToken: null,
     authTab: 'login',
     leaderboardMode: 'all',
     submitting: false,
@@ -944,6 +945,7 @@
     const token = state.activeGame.sessionToken;
 
     if (state.activeGame.verdict.is_complete) {
+      state.justCompletedToken = token;
       state.activeGame = null;
       location.hash = `#results/${token}`;
       return;
@@ -977,7 +979,7 @@
       const data = await API.getSummary(token);
       Space.setAu(toAu(data.total_score));
 
-      // Launch ship to the furthest planet reached in this round
+      // Find the furthest planet reached in this 5-question mission
       let bestTierIdx = -1;
       for (const row of data.breakdown) {
         if (row.status === 'valid' && row.rarity_tier) {
@@ -985,88 +987,141 @@
           if (idx > bestTierIdx) bestTierIdx = idx;
         }
       }
-      if (bestTierIdx >= 0) {
-        Space.launchToTier(VALID_TIERS[bestTierIdx], 1.25, false);
-      } else {
-        Space.resetToSun();
-      }
 
-      const guestCallout = data.is_guest && !state.player
-        ? `
-          <div class="guest-note">
-            <span>Played as guest. Sign in to save missions and appear on the leaderboard.</span>
-            <button type="button" class="btn-secondary" id="results-signin">Sign In</button>
-          </div>
-        `
-        : '';
-
-      const rows = data.breakdown.map((row) => {
-        const isValid = row.status === 'valid';
-        const tier = isValid ? (row.rarity_tier || 'plankton') : 'miss';
-        const tagLabel = isValid
-          ? (TIER_INFO[tier]?.short || 'VALID')
-          : row.status.toUpperCase();
-        const ansText = isValid ? escapeHtml(row.matched_answer) : escapeHtml(row.submitted_text || 'no answer');
-        const rarest = (row.rarest_examples && row.rarest_examples.length > 0)
-          ? `Outlier picks: ${row.rarest_examples.map((ex) => `${escapeHtml(ex.answer)} (${formatAu(ex.rarity_score)})`).join(', ')}`
+      const showSummaryCard = () => {
+        setLaunchingMode(false);
+        setDivingMode(false);
+        const guestCallout = data.is_guest && !state.player
+          ? `
+            <div class="guest-note">
+              <span>Played as guest. Sign in to save missions and appear on the leaderboard.</span>
+              <button type="button" class="btn-secondary" id="results-signin">Sign In</button>
+            </div>
+          `
           : '';
 
-        return `
-          <article class="breakdown-row">
-            <div class="breakdown-num">0${row.question_number}</div>
-            <div>
-              <p class="breakdown-prompt">${escapeHtml(row.prompt)}</p>
-              ${rarest ? `<p class="breakdown-rarest">${rarest}</p>` : ''}
-            </div>
-            <div>
-              <div class="breakdown-ans">
-                <span>${ansText}</span>
-                <span class="tier-tag tier-${tier}">${tagLabel}</span>
-              </div>
-              ${isValid ? renderMeterTicks(row.base_rarity_score, tier) : `<span class="breakdown-rarest">${formatSeconds(row.time_taken_ms)}</span>`}
-            </div>
-            <div class="breakdown-pts">+${row.points_awarded}<small>+${formatAu(row.points_awarded)}</small></div>
-          </article>
-        `;
-      }).join('');
+        const rows = data.breakdown.map((row) => {
+          const isValid = row.status === 'valid';
+          const tier = isValid ? (row.rarity_tier || 'plankton') : 'miss';
+          const tagLabel = isValid
+            ? (TIER_INFO[tier]?.short || 'VALID')
+            : row.status.toUpperCase();
+          const ansText = isValid ? escapeHtml(row.matched_answer) : escapeHtml(row.submitted_text || 'no answer');
+          const rarest = (row.rarest_examples && row.rarest_examples.length > 0)
+            ? `Outlier picks: ${row.rarest_examples.map((ex) => `${escapeHtml(ex.answer)} (${formatAu(ex.rarity_score)})`).join(', ')}`
+            : '';
 
-      els.viewRoot.innerHTML = `
-        <section class="panel-screen">
-          <div class="terminal-card">
-            <div class="results-banner">
+          return `
+            <article class="breakdown-row">
+              <div class="breakdown-num">0${row.question_number}</div>
               <div>
-                ${data.is_personal_best ? `<span class="pb-badge">NEW PERSONAL BEST</span>` : ''}
-                <div class="results-depth">${formatAu(data.total_score)}</div>
-                <p class="results-sub">${escapeHtml(data.mode.name)} · ${escapeHtml(data.difficulty_label)} (${escapeHtml(data.multiplier)}x) · ${escapeHtml(data.player_name)}</p>
+                <p class="breakdown-prompt">${escapeHtml(row.prompt)}</p>
+                ${rarest ? `<p class="breakdown-rarest">${rarest}</p>` : ''}
               </div>
-              <dl class="results-kpis">
-                <div><dt>SCORE</dt><dd>${data.total_score}</dd></div>
-                <div><dt>VALID</dt><dd>${data.valid_count}/${data.total_questions}</dd></div>
-                <div><dt>PLUTO HITS</dt><dd>${data.outlier_count}</dd></div>
-              </dl>
+              <div>
+                <div class="breakdown-ans">
+                  <span>${ansText}</span>
+                  <span class="tier-tag tier-${tier}">${tagLabel}</span>
+                </div>
+                ${isValid ? renderMeterTicks(row.base_rarity_score, tier) : `<span class="breakdown-rarest">${formatSeconds(row.time_taken_ms)}</span>`}
+              </div>
+              <div class="breakdown-pts">+${row.points_awarded}<small>+${formatAu(row.points_awarded)}</small></div>
+            </article>
+          `;
+        }).join('');
+
+        els.viewRoot.innerHTML = `
+          <section class="panel-screen">
+            <div class="terminal-card">
+              <div class="results-banner">
+                <div>
+                  ${data.is_personal_best ? `<span class="pb-badge">NEW PERSONAL BEST</span>` : ''}
+                  <div class="results-depth">${formatAu(data.total_score)}</div>
+                  <p class="results-sub">${escapeHtml(data.mode.name)} · ${escapeHtml(data.difficulty_label)} (${escapeHtml(data.multiplier)}x) · ${escapeHtml(data.player_name)}</p>
+                </div>
+                <dl class="results-kpis">
+                  <div><dt>SCORE</dt><dd>${data.total_score}</dd></div>
+                  <div><dt>VALID</dt><dd>${data.valid_count}/${data.total_questions}</dd></div>
+                  <div><dt>PLUTO HITS</dt><dd>${data.outlier_count}</dd></div>
+                </dl>
+              </div>
+
+              ${guestCallout}
+
+              <div class="breakdown-list">${rows}</div>
+
+              <div class="results-actions">
+                <button type="button" class="btn-primary" id="btn-dive-again">Play Again</button>
+                <a href="#modes" class="btn-secondary">Modes</a>
+                <a href="#leaderboard" class="btn-secondary">Leaderboard</a>
+              </div>
             </div>
+          </section>
+        `;
 
-            ${guestCallout}
+        const si = document.getElementById('results-signin');
+        if (si) si.addEventListener('click', () => openAuthModal('register'));
 
-            <div class="breakdown-list">${rows}</div>
+        document.getElementById('btn-dive-again').addEventListener('click', () => {
+          state.selectedModeSlug = data.mode.slug;
+          state.selectedDifficulty = data.difficulty;
+          startSelectedDive();
+        });
+      };
 
-            <div class="results-actions">
-              <button type="button" class="btn-primary" id="btn-dive-again">Play Again</button>
-              <a href="#modes" class="btn-secondary">Modes</a>
-              <a href="#leaderboard" class="btn-secondary">Leaderboard</a>
+      const isFreshFinish = state.justCompletedToken === token;
+      state.justCompletedToken = null;
+
+      if (bestTierIdx >= 0 && isFreshFinish) {
+        // Hide all boxes and play the final mission launch animation cleanly to the furthest planet reached!
+        const bestTier = VALID_TIERS[bestTierIdx];
+        const planetLabel = TIER_INFO[bestTier] ? TIER_INFO[bestTier].short : 'ORBIT';
+        let done = false;
+        const finishFinal = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(finalTimer);
+          Space.finishLaunchNow();
+          if ((location.hash || '') !== `#results/${token}`) {
+            setLaunchingMode(false);
+            return;
+          }
+          showSummaryCard();
+        };
+
+        setDivingMode(true);
+        setLaunchingMode(true);
+        els.viewRoot.innerHTML = `
+          <section class="dive-screen">
+            <div class="final-summary-intro" role="status">
+              <span class="final-summary-eyebrow">MISSION COMPLETE · FINAL SUMMARY</span>
+              <h1 class="final-summary-headline">${formatAu(data.total_score)} · ${data.total_score} PTS</h1>
+              <p class="final-summary-sub">Furthest planet reached: <strong class="tier-text-${bestTier}">${escapeHtml(planetLabel)}</strong> (${data.valid_count}/${data.total_questions} valid) — launching final summary flight...</p>
             </div>
-          </div>
-        </section>
-      `;
+            <div class="dive-center"></div>
+            <div class="dive-dock">
+              <button type="button" class="flight-banner" id="btn-skip-final">
+                <span class="flight-banner-dot" aria-hidden="true"></span>
+                <span>FINAL FLIGHT → ${escapeHtml(planetLabel)}</span>
+                <span class="flight-skip-hint">VIEW BREAKDOWN</span>
+              </button>
+            </div>
+          </section>
+        `;
+        const skipBtn = document.getElementById('btn-skip-final');
+        if (skipBtn) skipBtn.addEventListener('click', finishFinal);
 
-      const si = document.getElementById('results-signin');
-      if (si) si.addEventListener('click', () => openAuthModal('register'));
-
-      document.getElementById('btn-dive-again').addEventListener('click', () => {
-        state.selectedModeSlug = data.mode.slug;
-        state.selectedDifficulty = data.difficulty;
-        startSelectedDive();
-      });
+        Space.launchToTier(bestTier, LAUNCH_DURATION_MS / 1000, true);
+        Audio.launch(bestTier);
+        const finalTimer = setTimeout(finishFinal, LAUNCH_DURATION_MS);
+      } else {
+        if (bestTierIdx >= 0) {
+          Space.launchToTier(VALID_TIERS[bestTierIdx], 1.25, false);
+        } else {
+          Space.resetToSun();
+        }
+        showSummaryCard();
+      }
     } catch (err) {
       els.viewRoot.innerHTML = `
         <section class="panel-screen">
