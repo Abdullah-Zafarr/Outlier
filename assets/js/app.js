@@ -60,10 +60,6 @@
     leaderboardMode: 'all',
     tipIdx: 0,
     submitting: false,
-    suggestTimer: null,
-    suggestSeq: 0,
-    suggestions: [],
-    lastSuggestedQuery: '',
     autocorrectConfirmed: '',
     timer: {
       rafId: null,
@@ -192,14 +188,7 @@
   /* ---------- Timer (Wall-Clock + Sonar Ring + Drain Bar) ---------- */
   const RING_CIRCUMFERENCE = 2 * Math.PI * 25;
 
-  function clearSuggestions(resetConfirm = false) {
-    if (state.suggestTimer) {
-      clearTimeout(state.suggestTimer);
-      state.suggestTimer = null;
-    }
-    state.suggestSeq++;
-    state.suggestions = [];
-    state.lastSuggestedQuery = '';
+  function clearAutocorrectNotice(resetConfirm = false) {
     if (resetConfirm) {
       state.autocorrectConfirmed = '';
     }
@@ -223,77 +212,6 @@
       void input.offsetWidth;
       input.classList.add('is-corrected');
     }
-  }
-
-  function applySuggestion(value) {
-    const input = document.getElementById('answer-input');
-    if (!input) return;
-    input.value = value;
-    state.autocorrectConfirmed = value.trim().toLowerCase();
-    Audio.click();
-    clearSuggestions(false);
-    input.classList.remove('is-corrected');
-    input.focus();
-  }
-
-  function renderSuggestions(list, rawInput) {
-    const bar = document.getElementById('suggest-bar');
-    if (!bar) return;
-
-    const cleanInput = String(rawInput || '').trim().toLowerCase();
-    const cleaned = (Array.isArray(list) ? list : []).slice(0, 2);
-
-    // Hide cleanly if input already matches the top suggestion exactly.
-    if (cleaned.length === 0 || (cleaned[0].trim().toLowerCase() === cleanInput && cleaned.length === 1)) {
-      state.suggestions = [];
-      bar.hidden = true;
-      bar.innerHTML = '';
-      return;
-    }
-
-    state.suggestions = cleaned;
-    bar.innerHTML = cleaned.map((text, idx) => `
-      <button type="button" role="option" class="suggest-chip ${idx === 0 ? 'is-primary' : ''}" data-suggest-val="${escapeHtml(text)}">
-        <span>${escapeHtml(text)}</span>
-        ${idx === 0 ? '<kbd class="suggest-kbd">TAB</kbd>' : ''}
-      </button>
-    `).join('');
-    bar.hidden = false;
-
-    bar.querySelectorAll('[data-suggest-val]').forEach((btn) => {
-      btn.addEventListener('mousedown', (e) => {
-        // Keep focus inside input so keyboard flow stays unbroken.
-        e.preventDefault();
-        applySuggestion(btn.getAttribute('data-suggest-val'));
-      });
-    });
-  }
-
-  function scheduleSuggestions(rawVal) {
-    if (state.suggestTimer) {
-      clearTimeout(state.suggestTimer);
-      state.suggestTimer = null;
-    }
-    const trimmed = String(rawVal || '').trim();
-    if (!state.activeGame || state.activeGame.verdict || trimmed.length < 4) {
-      clearSuggestions(false);
-      return;
-    }
-
-    const token = state.activeGame.sessionToken;
-    const seq = ++state.suggestSeq;
-    state.suggestTimer = setTimeout(async () => {
-      try {
-        const res = await API.suggestAnswers(token, trimmed);
-        if (seq !== state.suggestSeq || !state.activeGame || state.activeGame.verdict) return;
-        const input = document.getElementById('answer-input');
-        if (!input || input.value.trim().length < 4) return;
-        state.lastSuggestedQuery = trimmed.toLowerCase();
-        renderSuggestions(res.suggestions || [], input.value);
-      } catch {
-        // Ignore transient autocomplete errors without interrupting gameplay.
-      }
-    }, 130);
   }
 
   function stopTimer() {
@@ -756,7 +674,7 @@
 
     const dockHtml = !v
       ? `
-        <div class="suggest-bar" id="suggest-bar" role="listbox" aria-label="Spelling suggestions" hidden></div>
+        <div class="suggest-bar" id="suggest-bar" aria-live="polite" hidden></div>
         <form class="transmission-form" id="answer-form" autocomplete="off">
           <div class="sonar-timer" aria-label="Time remaining">
             <svg viewBox="0 0 58 58" aria-hidden="true">
@@ -767,7 +685,7 @@
           </div>
           <div class="input-wrap">
             <label for="answer-input" class="sr-only">Your answer</label>
-            <input id="answer-input" class="transmission-input" type="text" maxlength="120" placeholder="Transmit an answer..." enterkeyhint="send" spellcheck="true" autocomplete="off">
+            <input id="answer-input" class="transmission-input" type="text" maxlength="120" placeholder="Transmit an answer..." enterkeyhint="send" spellcheck="false" autocomplete="off">
             <div class="drain-bar"><div class="drain-fill" id="drain-fill"></div></div>
           </div>
           <button type="submit" class="pixel-btn-coral pixel-box" id="btn-submit-answer">Send</button>
@@ -812,15 +730,8 @@
       const input = document.getElementById('answer-input');
       input.addEventListener('input', () => {
         if (input.value.trim().toLowerCase() !== state.autocorrectConfirmed) {
-          state.autocorrectConfirmed = '';
+          clearAutocorrectNotice(true);
           input.classList.remove('is-corrected');
-        }
-        scheduleSuggestions(input.value);
-      });
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Tab' && state.suggestions.length > 0) {
-          e.preventDefault();
-          applySuggestion(state.suggestions[0]);
         }
       });
       form.addEventListener('submit', (e) => {
@@ -828,7 +739,7 @@
         handleSubmitAnswer(false);
       });
       document.getElementById('btn-quit-dive').addEventListener('click', () => {
-        clearSuggestions(true);
+        clearAutocorrectNotice(true);
         stopTimer();
         state.activeGame = null;
         location.hash = '#play';
@@ -836,7 +747,7 @@
       setTimeout(() => input.focus(), 20);
       startWallClockTimer(q.time_limit_sec);
     } else {
-      clearSuggestions(true);
+      clearAutocorrectNotice(true);
       const nextBtn = document.getElementById('btn-next-signal');
       nextBtn.addEventListener('click', handleAdvanceSignal);
       setTimeout(() => nextBtn.focus(), 20);
@@ -858,34 +769,29 @@
 
     state.submitting = true;
 
-    // Two-step Enter autocorrect: if user typed a misspelling, replace & pause
-    // so they see the corrected spelling and press Enter again to submit.
+    // Two-step Enter autocorrect (zero spoilers while typing):
+    // 1st Enter checks for typo correction only, replaces input & pauses.
+    // 2nd Enter submits the corrected spelling.
     const answerLower = answerText.toLowerCase();
     if (!timedOut && answerText.length >= 4 && answerLower !== state.autocorrectConfirmed) {
-      let topSuggestion = null;
-      if (state.lastSuggestedQuery === answerLower) {
-        topSuggestion = state.suggestions[0] || null;
-      } else {
-        if (submitBtn) submitBtn.disabled = true;
-        try {
-          const check = await API.suggestAnswers(state.activeGame.sessionToken, answerText);
-          const list = Array.isArray(check.suggestions) ? check.suggestions : [];
-          topSuggestion = list[0] || null;
-          state.suggestions = list;
-          state.lastSuggestedQuery = answerLower;
-        } catch {
-          topSuggestion = null;
-        }
+      let topCorrection = null;
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const check = await API.suggestAnswers(state.activeGame.sessionToken, answerText);
+        const list = Array.isArray(check.suggestions) ? check.suggestions : [];
+        topCorrection = list[0] || null;
+      } catch {
+        topCorrection = null;
       }
 
       if (
         !state.timer.expired
         && state.activeGame
         && !state.activeGame.verdict
-        && topSuggestion
-        && topSuggestion.trim().toLowerCase() !== answerLower
+        && topCorrection
+        && topCorrection.trim().toLowerCase() !== answerLower
       ) {
-        const corrected = topSuggestion.trim();
+        const corrected = topCorrection.trim();
         if (input) {
           input.value = corrected;
           input.disabled = false;
@@ -893,7 +799,6 @@
         }
         if (submitBtn) submitBtn.disabled = false;
         state.autocorrectConfirmed = corrected.toLowerCase();
-        state.suggestions = [];
         Audio.click();
         showAutocorrectNotice(corrected);
         announce(`Autocorrected to ${corrected}. Press Enter again to submit.`);
@@ -904,7 +809,7 @@
       if (submitBtn) submitBtn.disabled = false;
     }
 
-    clearSuggestions(true);
+    clearAutocorrectNotice(true);
     stopTimer();
     if (input) input.disabled = true;
     if (submitBtn) submitBtn.disabled = true;

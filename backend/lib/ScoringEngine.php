@@ -292,7 +292,7 @@ final class ScoringEngine
     }
 
     /**
-     * Returns anti-spoiler spelling suggestions (canonical answer names only; no rarity data).
+     * Returns strict spell-correction matches only (no prefix completion/spoilers).
      *
      * @return array<int, string>
      */
@@ -303,7 +303,7 @@ final class ScoringEngine
             return [];
         }
 
-        $matches = self::findSpellMatches($pdo, $questionId, $normalized, max(1, min(4, $limit)), true);
+        $matches = self::findSpellMatches($pdo, $questionId, $normalized, max(1, min(2, $limit)), false);
         $out = [];
         foreach ($matches as $item) {
             $out[] = (string) $item['row']['canonical_answer'];
