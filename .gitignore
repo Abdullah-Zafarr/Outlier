@@ -21,3 +21,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local proposal & scratch files
+Outlier_WebTech_Project_Proposal.pdf
+temp/

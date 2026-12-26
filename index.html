@@ -3,92 +3,121 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Outlier — Multi-Mode Rarity Trivia</title>
-  <meta name="description" content="A timed trivia game that scores open-ended answers by rarity across five modes.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E1730'/%3E%3Ccircle cx='13' cy='16' r='6' fill='none' stroke='%23F4B41A' stroke-width='2.2' stroke-opacity='0.5'/%3E%3Ccircle cx='22.5' cy='9.5' r='3.5' fill='%23F4B41A'/%3E%3Cpath d='M7 25h18' stroke='%23F4B41A' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>Outlier — Deep-Sea Rarity Trivia</title>
+  <meta name="description" content="A retro pixel-CRT deep-sea trivia game. Rarer answers sink you deeper into the ocean.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23081628'/%3E%3Crect x='6' y='18' width='20' height='2' fill='%233CE5FF'/%3E%3Crect x='11' y='13' width='10' height='5' fill='%231E3147'/%3E%3Crect x='15' y='6' width='2' height='7' fill='%233CE5FF'/%3E%3Crect x='15' y='4' width='3' height='3' fill='%23FF4F7B'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 <body>
   <a class="skip-link" href="#app-main">Skip to content</a>
 
-  <header class="site-header" id="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="#play" aria-label="Outlier home">
-        <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">Outlier</span>
-      </a>
+  <!-- Fixed Full-Viewport Krillion Ocean Stage -->
+  <div class="sea-stage" id="sea-stage" aria-hidden="true">
+    <canvas id="sea-canvas"></canvas>
+    <div class="crt-scanlines"></div>
+    <div class="depth-ruler" id="depth-ruler"></div>
+    <div class="zone-badge" id="zone-badge">0 m · SURFACE FREQUENCY</div>
+  </div>
 
+  <!-- Floating Pixel Sound Toggle (matches Krillion top-left speaker button) -->
+  <button type="button" class="sound-toggle pixel-box" id="btn-mute-sound" aria-label="Mute sound" aria-pressed="false"></button>
+
+  <!-- Floating Deep-Sea Companion Guide -->
+  <div class="sea-companion-wrap" id="sea-companion-wrap">
+    <button type="button" class="sea-companion-btn" id="sea-companion-btn" aria-label="Deep-sea guide tip">
+      <span class="companion-bubble" id="companion-bubble">beep</span>
+      <span class="companion-sprite" id="companion-sprite" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <!-- Top Segmented CRT Navigation Chrome -->
+  <header class="site-header" id="site-header">
+    <div class="header-chrome">
       <nav class="main-nav" aria-label="Primary">
-        <a href="#play" class="nav-link" data-nav="play">Play</a>
-        <a href="#leaderboard" class="nav-link" data-nav="leaderboard">Leaderboard</a>
-        <a href="#profile" class="nav-link" data-nav="profile">Profile</a>
+        <a href="#play" class="nav-link" data-nav="play">
+          <span class="nav-ico" id="nav-ico-dive" aria-hidden="true"></span>
+          <span>DIVE</span>
+        </a>
+        <a href="#modes" class="nav-link" data-nav="modes">
+          <span class="nav-ico" id="nav-ico-modes" aria-hidden="true"></span>
+          <span>MODES</span>
+        </a>
+        <a href="#leaderboard" class="nav-link" data-nav="leaderboard">
+          <span class="nav-ico" id="nav-ico-lb" aria-hidden="true"></span>
+          <span>RANKS</span>
+        </a>
+        <a href="#profile" class="nav-link" data-nav="profile">
+          <span class="nav-ico" id="nav-ico-log" aria-hidden="true"></span>
+          <span>LOG</span>
+        </a>
       </nav>
 
       <div class="header-auth" id="header-auth">
-        <button type="button" class="btn btn-sm btn-ghost-dark" id="btn-open-auth">Sign in</button>
+        <button type="button" class="crt-auth-btn" id="btn-open-auth">
+          <span class="auth-dot" aria-hidden="true"></span>
+          <span>SIGN IN</span>
+        </button>
       </div>
     </div>
   </header>
 
   <main id="app-main" tabindex="-1">
     <noscript>
-      <div class="container noscript-banner">
-        <p>Outlier requires JavaScript to run timed rounds and submit answers to the PHP backend.</p>
+      <div class="noscript-banner">
+        <p>Outlier requires JavaScript to run timed dives and submit answers to the PHP backend.</p>
       </div>
     </noscript>
     <div id="view-root"></div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <span class="footer-title">Outlier</span>
-        <p class="footer-copy">Open-ended trivia scored server-side with PHP and MySQL. Web Technologies Semester III project, NASTP Institute of Information Technology.</p>
-      </div>
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-bar">
+      <span class="footer-chip">▲ OUTLIER · WEB TECH PROJECT</span>
       <div class="footer-links">
-        <a href="#play">Play</a>
-        <a href="#leaderboard">Leaderboard</a>
-        <a href="#profile">Profile</a>
+        <a href="#play">Dive</a>
+        <a href="#modes">Modes</a>
+        <a href="#leaderboard">Ranks</a>
+        <a href="#profile">Log</a>
       </div>
     </div>
   </footer>
 
   <!-- Auth Dialog -->
   <div class="modal-backdrop" id="auth-modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card pixel-box" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
       <div class="modal-header">
-        <h2 id="auth-modal-title">Sign in to Outlier</h2>
+        <h2 id="auth-modal-title">SIGN IN</h2>
         <button type="button" class="icon-btn" id="btn-close-auth" aria-label="Close sign in dialog"></button>
       </div>
 
       <div class="auth-tabs" role="tablist" aria-label="Account access">
-        <button type="button" role="tab" id="tab-login" aria-selected="true" class="auth-tab is-active" data-auth-tab="login">Sign in</button>
-        <button type="button" role="tab" id="tab-register" aria-selected="false" class="auth-tab" data-auth-tab="register">Create account</button>
+        <button type="button" role="tab" id="tab-login" aria-selected="true" class="auth-tab is-active" data-auth-tab="login">SIGN IN</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" class="auth-tab" data-auth-tab="register">CREATE LOG</button>
       </div>
 
       <form id="auth-form" class="auth-form" novalidate>
         <div class="field-group">
-          <label for="auth-username">Username</label>
-          <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="e.g. abdullah_014" required>
+          <label for="auth-username">USERNAME</label>
+          <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="abdullah_014" required>
         </div>
 
         <div class="field-group" id="auth-display-group" hidden>
-          <label for="auth-display-name">Display name</label>
-          <input id="auth-display-name" name="display_name" type="text" autocomplete="nickname" placeholder="Shown on the leaderboard">
+          <label for="auth-display-name">CALLSIGN (DISPLAY NAME)</label>
+          <input id="auth-display-name" name="display_name" type="text" autocomplete="nickname" placeholder="Shown on leaderboard">
         </div>
 
         <div class="field-group">
-          <label for="auth-password">Password</label>
+          <label for="auth-password">PASSWORD</label>
           <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
         </div>
 
         <p class="form-error" id="auth-error" role="alert" hidden></p>
 
-        <button type="submit" class="btn btn-primary btn-block" id="auth-submit-btn">Sign in</button>
-        <p class="auth-note">Guest play works without an account. Sign in to save round history and appear on the leaderboard.</p>
+        <button type="submit" class="pixel-btn-coral btn-block" id="auth-submit-btn">SIGN IN</button>
+        <p class="auth-note">Guest dives work without an account. Sign in to save dive logs and claim ranks.</p>
       </form>
     </div>
   </div>
@@ -96,10 +125,11 @@
   <!-- Screen-reader announcements -->
   <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Toast notification -->
+  <!-- Toast notifications -->
   <div id="toast-root" class="toast-region" aria-live="polite"></div>
 
   <script src="assets/js/icons.js"></script>
+  <script src="assets/js/sea.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/app.js"></script>
 </body>

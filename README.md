@@ -2,6 +2,8 @@
 
 Outlier is a single-player web trivia game that rewards rare correct answers over obvious ones. Players pick a mode and difficulty, type open-ended answers before the countdown ends, and receive points calculated on the server from each answer's rarity score.
 
+Built for Web Technologies (Semester III), Department of Computer Science, NASTP Institute of Information Technology.
+
 ## Features
 
 - Five game modes with independent question banks (40 questions total): Geography, General Knowledge, Movies, Sports, and History.
@@ -11,7 +13,7 @@ Outlier is a single-player web trivia game that rewards rare correct answers ove
   - **Hard:** 12s timer, exact or alias match only, common answers halved, `1.5x` multiplier.
 - Server-side validation and scoring in PHP (`PDO` + MySQL/MariaDB). Accepted answers never leave the database before submission.
 - Guest play without registration, plus optional player accounts with saved statistics, round history, and a mode-filtered leaderboard.
-- Responsive interface for desktop and mobile with keyboard navigation (`Enter` submits answers and advances; `Escape` closes dialogs).
+- Responsive retro pixel-CRT deep-sea diving interface for desktop and mobile with animated ocean layers, bobbing/submerging pixel research boat (`1 point = 10 meters`), glowing bow searchlight, depth zone transitions, Web Audio sonar chimes, and keyboard navigation (`Enter` submits answers and advances; `Escape` closes dialogs).
 
 ## Technology Stack
 
@@ -77,9 +79,10 @@ outlier/
 │   ├── game.php                # Start, answer, next question, round summary
 │   └── profile.php             # Saved player profile and leaderboard
 └── assets/
-    ├── css/styles.css          # Midnight Cobalt, Almanac Paper, Signal Gold theme
+    ├── css/styles.css          # Krillion-style deep-sea CRT theme and pixel UI
     └── js/
-        ├── icons.js            # Inline SVG icons
+        ├── icons.js            # Pixel SVG emblems, creatures, companion, and UI icons
+        ├── sea.js              # Canvas ocean depth camera, boat dive physics, sonar audio
         ├── api.js              # Fetch wrappers for PHP endpoints
         └── app.js              # Views, timer, routing, keyboard handlers
 ```
