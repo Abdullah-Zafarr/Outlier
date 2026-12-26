@@ -1,0 +1,23 @@
+# Environment & local secrets
+.env
+.env.local
+config/db.local.php
+
+# PHP / Composer
+/vendor/
+composer.phar
+
+# Node (if used for tooling)
+node_modules/
+npm-debug.log*
+
+# Logs
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
