@@ -1,65 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Outlier — Deep-Sea Rarity Trivia</title>
-  <meta name="description" content="A retro pixel-CRT deep-sea trivia game. Rarer answers sink you deeper into the ocean.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23081628'/%3E%3Crect x='6' y='18' width='20' height='2' fill='%233CE5FF'/%3E%3Crect x='11' y='13' width='10' height='5' fill='%231E3147'/%3E%3Crect x='15' y='6' width='2' height='7' fill='%233CE5FF'/%3E%3Crect x='15' y='4' width='3' height='3' fill='%23FF4F7B'/%3E%3C/svg%3E">
+  <title>Outlier — Solar System Rarity Trivia</title>
+  <meta name="description" content="A sleek astronomical rarity trivia game. Launch from the Sun — rarer answers carry you all the way to Pluto.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B18'/%3E%3Ccircle cx='8' cy='24' r='6' fill='%23F59E0B'/%3E%3Cpath d='M10 22 Q16 10 24 8' fill='none' stroke='%2338BDF8' stroke-width='2'/%3E%3Ccircle cx='24' cy='8' r='3.5' fill='%2393C5FD' stroke='%23FBBF24' stroke-width='1'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css?v=3">
 </head>
 <body>
   <a class="skip-link" href="#app-main">Skip to content</a>
 
-  <!-- Fixed Full-Viewport Krillion Ocean Stage -->
-  <div class="sea-stage" id="sea-stage" aria-hidden="true">
-    <canvas id="sea-canvas"></canvas>
-    <div class="crt-scanlines"></div>
-    <div class="depth-ruler" id="depth-ruler"></div>
-    <div class="zone-badge" id="zone-badge">0 m · SURFACE FREQUENCY</div>
+  <!-- Fixed Full-Viewport Astronomical Solar System Stage -->
+  <div class="space-stage" id="space-stage" aria-hidden="true">
+    <canvas id="space-canvas"></canvas>
+
+    <!-- Right-Edge Astronomical Distance Ruler (Sun -> Pluto) -->
+    <aside class="solar-ruler" id="solar-ruler">
+      <div class="ruler-track">
+        <span class="ruler-indicator" id="ruler-indicator">
+          <span class="ruler-au-badge" id="ruler-au-val">0.0 AU</span>
+          <span class="ruler-indicator-dot"></span>
+        </span>
+      </div>
+      <div class="ruler-stops">
+        <span class="ruler-stop" data-ruler-planet="pluto">PLUTO</span>
+        <span class="ruler-stop" data-ruler-planet="saturn">SATURN</span>
+        <span class="ruler-stop" data-ruler-planet="jupiter">JUPITER</span>
+        <span class="ruler-stop" data-ruler-planet="earth">EARTH</span>
+        <span class="ruler-stop" data-ruler-planet="venus">VENUS</span>
+        <span class="ruler-stop" data-ruler-planet="mercury">MERCURY</span>
+        <span class="ruler-stop ruler-stop--sun">SUN</span>
+      </div>
+    </aside>
   </div>
 
-  <!-- Floating Pixel Sound Toggle (matches Krillion top-left speaker button) -->
-  <button type="button" class="sound-toggle pixel-box" id="btn-mute-sound" aria-label="Mute sound" aria-pressed="false"></button>
-
-  <!-- Floating Deep-Sea Companion Guide -->
-  <div class="sea-companion-wrap" id="sea-companion-wrap">
-    <button type="button" class="sea-companion-btn" id="sea-companion-btn" aria-label="Deep-sea guide tip">
-      <span class="companion-bubble" id="companion-bubble">beep</span>
-      <span class="companion-sprite" id="companion-sprite" aria-hidden="true"></span>
-    </button>
-  </div>
-
-  <!-- Top Segmented CRT Navigation Chrome -->
+  <!-- Sleek Frosted Top Navigation Bar -->
   <header class="site-header" id="site-header">
-    <div class="header-chrome">
-      <nav class="main-nav" aria-label="Primary">
-        <a href="#play" class="nav-link" data-nav="play">
-          <span class="nav-ico" id="nav-ico-dive" aria-hidden="true"></span>
-          <span>DIVE</span>
-        </a>
-        <a href="#modes" class="nav-link" data-nav="modes">
-          <span class="nav-ico" id="nav-ico-modes" aria-hidden="true"></span>
-          <span>MODES</span>
-        </a>
-        <a href="#leaderboard" class="nav-link" data-nav="leaderboard">
-          <span class="nav-ico" id="nav-ico-lb" aria-hidden="true"></span>
-          <span>RANKS</span>
-        </a>
-        <a href="#profile" class="nav-link" data-nav="profile">
-          <span class="nav-ico" id="nav-ico-log" aria-hidden="true"></span>
-          <span>LOG</span>
-        </a>
-      </nav>
+    <div class="header-bar">
+      <div class="header-left">
+        <a href="#play" class="brand-wordmark" aria-label="Outlier Home">OUTLIER</a>
+        <span class="header-divider" aria-hidden="true"></span>
+        <nav class="main-nav" aria-label="Primary">
+          <a href="#play" class="nav-link" data-nav="play">
+            <span class="nav-ico" id="nav-ico-play" aria-hidden="true"></span>
+            <span>Play</span>
+          </a>
+          <a href="#modes" class="nav-link" data-nav="modes">
+            <span class="nav-ico" id="nav-ico-modes" aria-hidden="true"></span>
+            <span>Modes</span>
+          </a>
+          <a href="#leaderboard" class="nav-link" data-nav="leaderboard">
+            <span class="nav-ico" id="nav-ico-lb" aria-hidden="true"></span>
+            <span>Leaderboard</span>
+          </a>
+          <a href="#profile" class="nav-link" data-nav="profile">
+            <span class="nav-ico" id="nav-ico-log" aria-hidden="true"></span>
+            <span>Profile</span>
+          </a>
+        </nav>
+      </div>
 
-      <div class="header-auth" id="header-auth">
-        <button type="button" class="crt-auth-btn" id="btn-open-auth">
-          <span class="auth-dot" aria-hidden="true"></span>
-          <span>SIGN IN</span>
-        </button>
+      <div class="header-right">
+        <button type="button" class="icon-chrome-btn" id="btn-toggle-theme" aria-label="Switch color theme" title="Toggle light/dark mode"></button>
+        <button type="button" class="icon-chrome-btn" id="btn-mute-sound" aria-label="Mute sound" aria-pressed="false" title="Toggle sound"></button>
+        <div class="header-auth" id="header-auth">
+          <button type="button" class="auth-pill-btn" id="btn-open-auth">Sign In</button>
+        </div>
       </div>
     </div>
   </header>
@@ -67,7 +77,7 @@
   <main id="app-main" tabindex="-1">
     <noscript>
       <div class="noscript-banner">
-        <p>Outlier requires JavaScript to run timed dives and submit answers to the PHP backend.</p>
+        <p>Outlier requires JavaScript to run timed rounds and submit answers to the PHP backend.</p>
       </div>
     </noscript>
     <div id="view-root"></div>
@@ -75,49 +85,49 @@
 
   <footer class="site-footer" id="site-footer">
     <div class="footer-bar">
-      <span class="footer-chip">▲ OUTLIER · WEB TECH PROJECT</span>
+      <span class="footer-brand">OUTLIER · SOLAR RARITY TRIVIA</span>
       <div class="footer-links">
-        <a href="#play">Dive</a>
+        <a href="#play">Play</a>
         <a href="#modes">Modes</a>
-        <a href="#leaderboard">Ranks</a>
-        <a href="#profile">Log</a>
+        <a href="#leaderboard">Leaderboard</a>
+        <a href="#profile">Profile</a>
       </div>
     </div>
   </footer>
 
   <!-- Auth Dialog -->
   <div class="modal-backdrop" id="auth-modal" hidden>
-    <div class="modal-card pixel-box" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
       <div class="modal-header">
-        <h2 id="auth-modal-title">SIGN IN</h2>
-        <button type="button" class="icon-btn" id="btn-close-auth" aria-label="Close sign in dialog"></button>
+        <h2 id="auth-modal-title">Sign In</h2>
+        <button type="button" class="icon-chrome-btn" id="btn-close-auth" aria-label="Close sign in dialog"></button>
       </div>
 
       <div class="auth-tabs" role="tablist" aria-label="Account access">
-        <button type="button" role="tab" id="tab-login" aria-selected="true" class="auth-tab is-active" data-auth-tab="login">SIGN IN</button>
-        <button type="button" role="tab" id="tab-register" aria-selected="false" class="auth-tab" data-auth-tab="register">CREATE LOG</button>
+        <button type="button" role="tab" id="tab-login" aria-selected="true" class="auth-tab is-active" data-auth-tab="login">Sign In</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" class="auth-tab" data-auth-tab="register">Create Account</button>
       </div>
 
       <form id="auth-form" class="auth-form" novalidate>
         <div class="field-group">
-          <label for="auth-username">USERNAME</label>
+          <label for="auth-username">Username</label>
           <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="abdullah_014" required>
         </div>
 
         <div class="field-group" id="auth-display-group" hidden>
-          <label for="auth-display-name">CALLSIGN (DISPLAY NAME)</label>
+          <label for="auth-display-name">Display Name</label>
           <input id="auth-display-name" name="display_name" type="text" autocomplete="nickname" placeholder="Shown on leaderboard">
         </div>
 
         <div class="field-group">
-          <label for="auth-password">PASSWORD</label>
+          <label for="auth-password">Password</label>
           <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
         </div>
 
         <p class="form-error" id="auth-error" role="alert" hidden></p>
 
-        <button type="submit" class="pixel-btn-coral btn-block" id="auth-submit-btn">SIGN IN</button>
-        <p class="auth-note">Guest dives work without an account. Sign in to save dive logs and claim ranks.</p>
+        <button type="submit" class="btn-primary btn-block" id="auth-submit-btn">Sign In</button>
+        <p class="auth-note">Guest play works without an account. Sign in to save mission history and appear on the leaderboard.</p>
       </form>
     </div>
   </div>
@@ -128,9 +138,9 @@
   <!-- Toast notifications -->
   <div id="toast-root" class="toast-region" aria-live="polite"></div>
 
-  <script src="assets/js/icons.js"></script>
-  <script src="assets/js/sea.js"></script>
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/app.js"></script>
+  <script src="assets/js/icons.js?v=3"></script>
+  <script src="assets/js/space.js?v=5"></script>
+  <script src="assets/js/api.js?v=3"></script>
+  <script src="assets/js/app.js?v=3"></script>
 </body>
 </html>

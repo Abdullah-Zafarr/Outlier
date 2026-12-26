@@ -1,52 +1,37 @@
-/* Outlier — Krillion Deep-Sea UI Controller (keeps 100% existing PHP/MySQL API). */
+/* Outlier — Sleek Astronomical Solar System UI Controller (Sun -> Pluto). */
 (function () {
   'use strict';
 
   const Icons = window.OutlierIcons;
   const API = window.OutlierAPI;
-  const Sea = window.OutlierSea;
+  const Space = window.OutlierSpace;
   const Audio = window.OutlierAudio;
 
-  const METERS_PER_POINT = 10;
+  const POINTS_PER_AU = 10;
+  const LAUNCH_DURATION_MS = 2850;
 
   const TIER_INFO = {
-    plankton: { label: 'PLANKTON', note: 'Still splashing near the surface.', creature: 'plankton' },
-    too_clever: { label: 'TOO CLEVER', note: 'A clever pick, but still in the shallows.', creature: 'too_clever' },
-    schooler: { label: 'SCHOOLER', note: 'Comfortably mid-water.', creature: 'schooler' },
-    rare: { label: 'RARE', note: 'Past the crowd. Solid depth.', creature: 'rare' },
-    deep_cut: { label: 'DEEP CUT', note: 'Few divers ever reach these depths.', creature: 'deep_cut' },
-    outlier: { label: 'OUTLIER', note: 'Trench dweller. Rare signal locked.', creature: 'outlier' },
+    plankton:   { label: 'MERCURY',         short: 'MERCURY', note: 'Barely left the Sun. Super common pick.', planet: 'mercury' },
+    too_clever: { label: 'VENUS',           short: 'VENUS',   note: 'Warming up, still in the inner crowd.',   planet: 'venus' },
+    schooler:   { label: 'EARTH',           short: 'EARTH',   note: 'Right in the middle — comfortable pick.', planet: 'earth' },
+    rare:       { label: 'JUPITER',         short: 'JUPITER', note: 'Past the asteroid belt. Solid rare pick.', planet: 'jupiter' },
+    deep_cut:   { label: 'SATURN',          short: 'SATURN',  note: 'Way out in the outer rings. Deep cut!',   planet: 'saturn' },
+    outlier:    { label: 'PLUTO · OUTLIER', short: 'PLUTO',   note: 'Dwarf planet, giant brain. True Outlier!', planet: 'pluto' },
   };
 
   const VALID_TIERS = ['plankton', 'too_clever', 'schooler', 'rare', 'deep_cut', 'outlier'];
 
-  const MODE_ACCENTS = {
-    mixed: 'green',
-    geography: 'cyan',
-    'general-knowledge': 'green',
-    movies: 'coral',
-    sports: 'gold',
-    history: 'orange',
-  };
-
   const HERO_SAMPLES = [
-    { answer: 'France', pts: 15, tier: 'plankton', pct: '78.4%' },
-    { answer: 'Switzerland', pts: 31, tier: 'too_clever', pct: '46.5%' },
-    { answer: 'Iceland', pts: 49, tier: 'schooler', pct: '21.8%' },
-    { answer: 'Croatia', pts: 58, tier: 'rare', pct: '14.8%' },
-    { answer: 'Luxembourg', pts: 78, tier: 'deep_cut', pct: '4.6%' },
-    { answer: 'Liechtenstein', pts: 96, tier: 'outlier', pct: '0.6%' },
-  ];
-
-  const COMPANION_TIPS = [
-    'rarer answers sink deeper',
-    '1 point = 10m depth',
-    'hard mode gives 1.5x depth',
-    'watch the sonar ring',
-    'aliases count too',
+    { answer: 'France',        pts: 15, tier: 'plankton',   pct: '78.4%' },
+    { answer: 'Switzerland',   pts: 31, tier: 'too_clever', pct: '46.5%' },
+    { answer: 'Iceland',       pts: 49, tier: 'schooler',   pct: '21.8%' },
+    { answer: 'Croatia',       pts: 58, tier: 'rare',       pct: '14.8%' },
+    { answer: 'Luxembourg',    pts: 78, tier: 'deep_cut',   pct: '4.6%' },
+    { answer: 'Liechtenstein', pts: 96, tier: 'outlier',    pct: '0.6%' },
   ];
 
   const state = {
+    theme: 'dark',
     player: null,
     modes: [],
     difficulties: [],
@@ -58,7 +43,6 @@
     activeGame: null,
     authTab: 'login',
     leaderboardMode: 'all',
-    tipIdx: 0,
     submitting: false,
     autocorrectConfirmed: '',
     timer: {
@@ -73,9 +57,8 @@
   const els = {
     viewRoot: document.getElementById('view-root'),
     headerAuth: document.getElementById('header-auth'),
+    themeBtn: document.getElementById('btn-toggle-theme'),
     muteBtn: document.getElementById('btn-mute-sound'),
-    companionBtn: document.getElementById('sea-companion-btn'),
-    companionSprite: document.getElementById('companion-sprite'),
     srLive: document.getElementById('sr-live'),
     toastRoot: document.getElementById('toast-root'),
     authModal: document.getElementById('auth-modal'),
@@ -116,8 +99,12 @@
     setTimeout(() => el.remove(), 3200);
   }
 
-  function toMeters(points) {
-    return Math.round((Number(points) || 0) * METERS_PER_POINT);
+  function toAu(points) {
+    return (Number(points) || 0) / POINTS_PER_AU;
+  }
+
+  function formatAu(points) {
+    return `${toAu(points).toFixed(1)} AU`;
   }
 
   function formatSeconds(ms) {
@@ -141,15 +128,36 @@
     return `<span class="verdict-meter" role="img" aria-label="Rarity ${score} out of 100">${out}</span>`;
   }
 
+  /* ---------- Theme & Audio Toggles ---------- */
+  function applyTheme(nextTheme) {
+    state.theme = nextTheme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    Space.setTheme(state.theme);
+    try {
+      localStorage.setItem('outlier_theme', state.theme);
+    } catch {}
+    if (els.themeBtn) {
+      els.themeBtn.innerHTML = Icons.get(state.theme === 'dark' ? 'sun' : 'moon', 17);
+      els.themeBtn.setAttribute(
+        'aria-label',
+        state.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+      );
+    }
+  }
+
   function syncMuteIcon() {
     const muted = Audio.isMuted();
-    els.muteBtn.innerHTML = Icons.get(muted ? 'soundOff' : 'soundOn', 18);
+    els.muteBtn.innerHTML = Icons.get(muted ? 'soundOff' : 'soundOn', 17);
     els.muteBtn.setAttribute('aria-pressed', String(muted));
     els.muteBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
   }
 
   function setDivingMode(isDiving) {
     document.body.classList.toggle('is-diving', Boolean(isDiving));
+  }
+
+  function setLaunchingMode(isLaunching) {
+    document.body.classList.toggle('is-launching', Boolean(isLaunching));
   }
 
   function updateHeaderNav(route) {
@@ -164,19 +172,16 @@
     if (state.player) {
       const name = escapeHtml(state.player.display_name || state.player.username);
       els.headerAuth.innerHTML = `
-        <a href="#profile" class="crt-auth-btn" aria-label="Profile for ${name}">
+        <a href="#profile" class="auth-pill-btn" aria-label="Profile for ${name}">
           <span class="auth-dot" aria-hidden="true"></span>
           <span>${name}</span>
         </a>
-        <button type="button" class="crt-auth-btn" id="btn-logout">SIGN OUT</button>
+        <button type="button" class="auth-pill-btn" id="btn-logout">Sign Out</button>
       `;
       document.getElementById('btn-logout').addEventListener('click', handleLogout);
     } else {
       els.headerAuth.innerHTML = `
-        <button type="button" class="crt-auth-btn" id="btn-open-auth">
-          <span class="auth-dot" aria-hidden="true"></span>
-          <span>SIGN IN</span>
-        </button>
+        <button type="button" class="auth-pill-btn" id="btn-open-auth">Sign In</button>
       `;
       document.getElementById('btn-open-auth').addEventListener('click', () => {
         Audio.click();
@@ -185,8 +190,8 @@
     }
   }
 
-  /* ---------- Timer (Wall-Clock + Sonar Ring + Drain Bar) ---------- */
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 25;
+  /* ---------- Timer & Notices ---------- */
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 19;
 
   function clearAutocorrectNotice(resetConfirm = false) {
     if (resetConfirm) {
@@ -208,7 +213,6 @@
     }
     if (input) {
       input.classList.remove('is-corrected', 'is-rejected');
-      // Force reflow so rapid consecutive corrections re-flash cleanly.
       void input.offsetWidth;
       input.classList.add('is-corrected');
     }
@@ -273,7 +277,7 @@
 
       if (remainingMs <= 0) {
         state.timer.rafId = null;
-        if (!state.timer.expired && state.activeGame && !state.activeGame.verdict) {
+        if (!state.timer.expired && state.activeGame && !state.activeGame.verdict && !state.activeGame.launching) {
           state.timer.expired = true;
           handleSubmitAnswer(true);
         }
@@ -286,7 +290,7 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.activeGame && !state.activeGame.verdict && state.timer.deadlineMs > 0) {
+    if (!document.hidden && state.activeGame && !state.activeGame.verdict && !state.activeGame.launching && state.timer.deadlineMs > 0) {
       if (state.timer.deadlineMs - Date.now() <= 0 && !state.timer.expired) {
         state.timer.expired = true;
         handleSubmitAnswer(true);
@@ -315,9 +319,9 @@
     els.tabRegister.classList.toggle('is-active', reg);
     els.tabLogin.setAttribute('aria-selected', String(!reg));
     els.tabRegister.setAttribute('aria-selected', String(reg));
-    els.authTitle.textContent = reg ? 'CREATE LOG' : 'SIGN IN';
+    els.authTitle.textContent = reg ? 'Create Account' : 'Sign In';
     els.authDisplayGroup.hidden = !reg;
-    els.authSubmitBtn.textContent = reg ? 'CREATE ACCOUNT' : 'SIGN IN';
+    els.authSubmitBtn.textContent = reg ? 'Create Account' : 'Sign In';
     els.authPassword.setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
   }
 
@@ -369,7 +373,7 @@
     }
   }
 
-  /* ---------- View: Surface Landing (#play) ---------- */
+  /* ---------- View: Home / Landing (#play) ---------- */
   function renderSurfaceView() {
     stopTimer();
     setDivingMode(false);
@@ -382,33 +386,35 @@
       .reduce((s, m) => s + (m.question_count || 0), 0) || 40;
     const themedModeCount = state.modes.filter((m) => m.slug !== 'mixed').length || 5;
 
-    // Preview depth gently when the signal guide is open, otherwise float at surface (0m).
-    Sea.setDepth(state.showSignalGuide ? toMeters(sample.pts) : 0);
+    if (!state.showSignalGuide) {
+      Space.resetToSun();
+      Space.setAu(0);
+    }
 
     const diffButtons = state.difficulties.map((d) => `
       <button type="button" class="mini-diff ${d.key === state.selectedDifficulty ? 'is-active' : ''}" data-diff="${escapeHtml(d.key)}" aria-pressed="${d.key === state.selectedDifficulty}">
-        ${escapeHtml(d.label.toUpperCase())}
+        ${escapeHtml(d.label)}
       </button>
     `).join('');
 
     const guideHtml = state.showSignalGuide
       ? `
         <div class="disclosure-panel">
-          <p class="disclosure-copy">Six depth tiers from surface to trench (<strong>1 point = 10 meters</strong>). Preview answers for “Name a country in Europe”:</p>
+          <p class="disclosure-copy">Every prompt launches from the <strong>Sun</strong>. Rarer answers carry your probe further — all the way to <strong>Pluto</strong>. Preview answers for “Name a country in Europe”:</p>
           <div class="sample-row">
             ${HERO_SAMPLES.map((item, idx) => `
               <button type="button" class="sample-btn ${idx === state.heroSampleIdx ? 'is-active' : ''}" data-sample-idx="${idx}">
                 <span class="sample-ans">${escapeHtml(item.answer)}</span>
-                <span class="sample-tier-mini tier-text-${item.tier}">${TIER_INFO[item.tier].label}</span>
+                <span class="sample-tier-mini tier-text-${item.tier}">${TIER_INFO[item.tier].short}</span>
               </button>
             `).join('')}
           </div>
           <div class="sample-readout">
             <span class="sample-readout-left">
-              <span class="sample-creature-mini">${Icons.creature(TIER_INFO[sample.tier].creature)}</span>
+              <span>${Icons.planet(TIER_INFO[sample.tier].planet, 34)}</span>
               <span>${escapeHtml(sample.answer)} · ${escapeHtml(sample.pct)} pick rate · <strong class="tier-text-${sample.tier}">${TIER_INFO[sample.tier].label}</strong></span>
             </span>
-            <span class="sample-depth">${toMeters(sample.pts)}m · +${sample.pts} pts</span>
+            <span class="sample-depth">${formatAu(sample.pts)} · +${sample.pts} pts</span>
           </div>
         </div>
       `
@@ -416,43 +422,44 @@
 
     els.viewRoot.innerHTML = `
       <section class="surface-screen">
-        <div class="surface-logo-wrap">
-          <h1 class="krill-logo">OUTLIER</h1>
-        </div>
+        <span class="hero-eyebrow">SUN → MERCURY → EARTH → SATURN → PLUTO</span>
+        <h1 class="hero-title">OUTLIER</h1>
+        <p class="hero-subtitle">Answer open-ended trivia with the rarest valid picks. Common answers stop at Mercury — true Outliers reach Pluto.</p>
 
         <div class="surface-stack">
+          <div class="launch-card">
+            <div class="launch-row">
+              <div class="mode-chip">
+                <span>${selectedMode ? Icons.emblem(selectedMode.icon_key) : ''}</span>
+                <span class="mode-chip-name">${selectedMode ? escapeHtml(selectedMode.name) : 'Geography'}</span>
+                <span class="mode-chip-count">${state.questionsPerRound}Q</span>
+              </div>
+              <div class="diff-segment" role="group" aria-label="Difficulty">
+                ${diffButtons}
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-block" id="btn-start-dive">
+              <span>Start Mission</span>
+              ${Icons.get('arrowRight', 16)}
+            </button>
+          </div>
+
           <div class="signal-disclosure">
             <button type="button" class="disclosure-toggle" id="btn-toggle-guide" aria-expanded="${state.showSignalGuide}">
               <span>${state.showSignalGuide ? '▾' : '▸'}</span>
-              <span>HOW DOES THE SIGNAL WORK?</span>
+              <span>HOW RARITY TRAJECTORIES WORK</span>
             </button>
             ${guideHtml}
           </div>
 
-          <div class="frequency-pill">
-            <div class="frequency-left">
-              <span class="frequency-icon">${selectedMode ? Icons.emblem(selectedMode.icon_key) : ''}</span>
-              <span class="frequency-name">${selectedMode ? escapeHtml(selectedMode.name.toUpperCase()) : 'GEOGRAPHY'}</span>
-              <span class="frequency-badge">${state.questionsPerRound}Q</span>
-            </div>
-            <div class="frequency-diffs" role="group" aria-label="Difficulty">
-              ${diffButtons}
-            </div>
-          </div>
-
-          <button type="button" class="pixel-btn-cyan" id="btn-start-dive">
-            <span class="cta-tri" aria-hidden="true">▼</span>
-            <span>START TRANSMISSION</span>
-            <span class="cta-tri" aria-hidden="true">▼</span>
-          </button>
-
-          <div class="surface-secondary">
-            <a href="#modes" class="surface-sub-btn">MODES</a>
-            <a href="#leaderboard" class="surface-sub-btn">LEADERBOARD</a>
+          <div class="surface-actions">
+            <a href="#modes" class="btn-secondary">Browse Modes</a>
+            <a href="#leaderboard" class="btn-secondary">Leaderboard</a>
           </div>
 
           <p class="surface-caption">
-            OUTLIER · ${themedModeCount} THEMES + MIXED DIVE · ${totalPrompts} PROMPTS · 6 DEPTH TIERS.
+            ${themedModeCount} TOPIC MODES + MIXED ORBIT · ${totalPrompts} PROMPTS · 6 PLANETARY TIERS
           </p>
         </div>
       </section>
@@ -461,17 +468,24 @@
     document.getElementById('btn-toggle-guide').addEventListener('click', () => {
       Audio.click();
       state.showSignalGuide = !state.showSignalGuide;
+      if (state.showSignalGuide) {
+        const item = HERO_SAMPLES[state.heroSampleIdx];
+        Space.launchToTier(item.tier, 1.35, false);
+        Space.setAu(toAu(item.pts));
+      } else {
+        Space.resetToSun();
+        Space.setAu(0);
+      }
       renderSurfaceView();
     });
 
     els.viewRoot.querySelectorAll('[data-sample-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        Audio.ping();
         state.heroSampleIdx = Number(btn.getAttribute('data-sample-idx'));
         const item = HERO_SAMPLES[state.heroSampleIdx];
-        Sea.setDepth(toMeters(item.pts));
-        Sea.triggerDiveBurst(item.tier);
-        Sea.setCompanionText(`${toMeters(item.pts)}m · ${TIER_INFO[item.tier].label.toLowerCase()}`, 2600);
+        Audio.launch(item.tier);
+        Space.launchToTier(item.tier, 1.35, false);
+        Space.setAu(toAu(item.pts));
         renderSurfaceView();
       });
     });
@@ -487,16 +501,16 @@
     document.getElementById('btn-start-dive').addEventListener('click', startSelectedDive);
   }
 
-  /* ---------- View: Modes Pack Picker (#modes) ---------- */
+  /* ---------- View: Modes Picker (#modes) ---------- */
   function renderModesView() {
     stopTimer();
     setDivingMode(false);
     updateHeaderNav('modes');
-    Sea.setDepth(520);
+    Space.resetToSun();
 
     const diffPills = state.difficulties.map((d) => `
       <button type="button" class="diff-pill ${d.key === state.selectedDifficulty ? 'is-active' : ''}" data-diff="${escapeHtml(d.key)}" aria-pressed="${d.key === state.selectedDifficulty}">
-        <span>${escapeHtml(d.label.toUpperCase())}</span>
+        <span>${escapeHtml(d.label)}</span>
         <strong>${escapeHtml(d.time_limit_sec)}s · ${escapeHtml(d.multiplier)}x</strong>
       </button>
     `).join('');
@@ -506,14 +520,14 @@
 
     const featuredHtml = mixedMode
       ? `
-        <button type="button" class="pack-card pack-card--featured ${mixedMode.slug === state.selectedModeSlug ? 'is-selected' : ''}" data-accent="green" data-pick-mode="mixed">
+        <button type="button" class="pack-card pack-card--featured ${mixedMode.slug === state.selectedModeSlug ? 'is-selected' : ''}" data-pick-mode="mixed">
           <span class="pack-emblem">${Icons.emblem(mixedMode.icon_key)}</span>
           <span class="pack-featured-copy">
-            <span class="pack-name">${escapeHtml(mixedMode.name)} <span class="pack-featured-badge">DAILY STYLE</span></span>
+            <span class="pack-name">${escapeHtml(mixedMode.name)} <span class="pack-featured-badge">ALL TOPICS</span></span>
             <span class="pack-desc">${escapeHtml(mixedMode.description)}</span>
           </span>
           <span class="pack-featured-meta">
-            <span>${mixedMode.best_score !== null ? `BEST ${toMeters(mixedMode.best_score)}m` : `${mixedMode.question_count} PROMPTS`}</span>
+            <span>${mixedMode.best_score !== null ? `BEST ${formatAu(mixedMode.best_score)}` : `${mixedMode.question_count} PROMPTS`}</span>
             <strong>${mixedMode.slug === state.selectedModeSlug ? 'SELECTED →' : 'LAUNCH →'}</strong>
           </span>
         </button>
@@ -521,16 +535,15 @@
       : '';
 
     const cards = themedModes.map((m) => {
-      const accent = MODE_ACCENTS[m.slug] || 'cyan';
       const selected = m.slug === state.selectedModeSlug;
-      const metaRight = m.best_score !== null ? `BEST ${toMeters(m.best_score)}m` : `${m.question_count} PROMPTS`;
+      const metaRight = m.best_score !== null ? `BEST ${formatAu(m.best_score)}` : `${m.question_count} PROMPTS`;
       return `
-        <button type="button" class="pack-card ${selected ? 'is-selected' : ''}" data-accent="${accent}" data-pick-mode="${escapeHtml(m.slug)}">
+        <button type="button" class="pack-card ${selected ? 'is-selected' : ''}" data-pick-mode="${escapeHtml(m.slug)}">
           <span class="pack-emblem">${Icons.emblem(m.icon_key)}</span>
           <span class="pack-name">${escapeHtml(m.name)}</span>
           <span class="pack-desc">${escapeHtml(m.description)}</span>
           <span class="pack-meta">
-            <span>${selected ? 'SELECTED' : 'LAUNCH DIVE'}</span>
+            <span>${selected ? 'SELECTED' : 'LAUNCH MISSION'}</span>
             <span>${escapeHtml(metaRight)}</span>
           </span>
         </button>
@@ -540,9 +553,8 @@
     els.viewRoot.innerHTML = `
       <section class="panel-screen">
         <div class="panel-head-centered">
-          <div class="krill-logo krill-logo--compact">OUTLIER</div>
-          <h1 class="panel-title">Pick your frequency</h1>
-          <p class="panel-lead">Shuffle all 40 prompts in Mixed Dive, or pick one themed topic bank below.</p>
+          <h1 class="panel-title">Choose a Mission</h1>
+          <p class="panel-lead">Shuffle all 40 prompts in Mixed mode, or focus on one topic bank below.</p>
         </div>
 
         <div class="difficulty-strip" role="group" aria-label="Difficulty">
@@ -587,23 +599,21 @@
         totalScore: 0,
         question: data.question,
         verdict: null,
+        launching: false,
+        launchTargetLabel: '',
         history: [],
       };
-      if (Sea.getDepth() > 5) {
-        Sea.setDepth(0);
-      } else {
-        Sea.triggerDiveBurst('uncommon');
-      }
-      Sea.setCompanionText('signal live', 2200);
+      Space.resetToSun();
+      Space.setAu(0);
       location.hash = '#game';
       renderGameView();
     } catch (err) {
-      showToast(err.message || 'Could not start dive.');
+      showToast(err.message || 'Could not start mission.');
       if (startBtn) startBtn.disabled = false;
     }
   }
 
-  /* ---------- View: Active Ocean Dive (#game) ---------- */
+  /* ---------- View: Active Mission (#game) ---------- */
   function renderGameView() {
     if (!state.activeGame) {
       location.hash = '#play';
@@ -611,30 +621,33 @@
     }
 
     setDivingMode(true);
+    updateHeaderNav('play');
     const g = state.activeGame;
+    setLaunchingMode(Boolean(g.launching));
     const q = g.question;
     const v = g.verdict;
-    const depthMeters = Math.round(Sea.getDepth());
 
-    let squaresHtml = '';
+    let dotsHtml = '';
     for (let i = 1; i <= g.totalQuestions; i++) {
-      let cls = 'sig-sq';
+      let cls = 'sig-dot';
       const past = g.history[i - 1];
       if (past) {
         cls += past.status === 'valid' ? ` is-${past.rarity_tier || 'plankton'}` : ' is-miss';
       } else if (i === q.number) {
         cls += ' is-current';
       }
-      squaresHtml += `<span class="${cls}"></span>`;
+      dotsHtml += `<span class="${cls}"></span>`;
     }
 
     let centerHtml = '';
-    if (!v) {
+    if (g.launching) {
+      centerHtml = '';
+    } else if (!v) {
       centerHtml = `
-        <div class="question-card pixel-box">
-          <div class="question-meta">SIGNAL ${q.number} / ${g.totalQuestions} · ${escapeHtml(g.mode.name.toUpperCase())}</div>
+        <div class="question-card" id="question-card">
+          <div class="question-mode-tag">${escapeHtml(g.mode.name.toUpperCase())}</div>
           <h1 class="question-prompt">${escapeHtml(q.prompt)}</h1>
-          ${q.hint ? `<p class="question-hint">HINT: ${escapeHtml(q.hint.toUpperCase())}</p>` : ''}
+          ${q.hint ? `<p class="question-hint">Hint: ${escapeHtml(q.hint)}</p>` : ''}
         </div>
       `;
     } else {
@@ -643,18 +656,16 @@
       const tierMeta = isValid
         ? (TIER_INFO[tier] || TIER_INFO.plankton)
         : {
-            label: v.status === 'duplicate' ? 'DUPLICATE' : v.status === 'timeout' ? 'MISS' : 'MISS',
-            note: v.status === 'duplicate'
-              ? 'Already transmitted earlier in this dive.'
-              : v.status === 'timeout'
-                ? 'Only static answered.'
-                : 'Signal did not match the archive.',
-            creature: 'miss',
+            label: v.status === 'timeout' ? 'SIGNAL LOST' : 'MISSED',
+            note: v.status === 'timeout'
+              ? 'Time ran out before liftoff.'
+              : 'Signal did not match the archive.',
+            planet: 'miss',
           };
 
       const quoteText = isValid
         ? `“${escapeHtml(v.matched_answer)}”`
-        : (v.status === 'timeout' ? '“radio silence”' : `“${escapeHtml(v.submitted_text || 'no signal')}”`);
+        : (v.status === 'timeout' ? '“no transmission”' : `“${escapeHtml(v.submitted_text || 'no signal')}”`);
 
       const detailParts = [];
       if (isValid && v.popularity_pct !== null) detailParts.push(`${Number(v.popularity_pct).toFixed(1)}% pick rate`);
@@ -666,19 +677,19 @@
         ? `
           <div class="rare-chips">
             ${v.rare_examples.map((ex) => `
-              <span class="rare-chip">${escapeHtml(ex.answer)}<em>${toMeters(ex.rarity_score)}m</em></span>
+              <span class="rare-chip">${escapeHtml(ex.answer)}<em>${formatAu(ex.rarity_score)}</em></span>
             `).join('')}
           </div>
         `
         : '';
 
       centerHtml = `
-        <div class="verdict-float" role="status">
-          <div class="verdict-creature">${Icons.creature(tierMeta.creature)}</div>
+        <div class="verdict-card" role="status">
+          <div class="verdict-planet">${Icons.planet(tierMeta.planet, 64)}</div>
           <div class="verdict-tier-title tier-${tier}">${tierMeta.label}</div>
           <div class="verdict-quote">${quoteText}</div>
           <div class="verdict-points-line">
-            +${v.points_awarded} pts · <span>+${toMeters(v.points_awarded)}m</span>
+            +${v.points_awarded} PTS · <span>+${formatAu(v.points_awarded)}</span>
           </div>
           <p class="verdict-sub">${tierMeta.note} · ${detailParts.join(' · ')}</p>
           ${isValid ? renderMeterTicks(v.base_rarity_score, tier) : ''}
@@ -687,49 +698,57 @@
       `;
     }
 
-    const dockHtml = !v
+    const dockHtml = g.launching
       ? `
-        <div class="suggest-bar" id="suggest-bar" aria-live="polite" hidden></div>
-        <form class="transmission-form" id="answer-form" autocomplete="off">
-          <div class="sonar-timer" aria-label="Time remaining">
-            <svg viewBox="0 0 58 58" aria-hidden="true">
-              <circle class="sonar-track" cx="29" cy="29" r="25"></circle>
-              <circle class="sonar-progress" id="sonar-progress" cx="29" cy="29" r="25" stroke-dasharray="${RING_CIRCUMFERENCE.toFixed(2)}" stroke-dashoffset="0"></circle>
-            </svg>
-            <span class="sonar-num" id="sonar-num">${q.time_limit_sec}</span>
-          </div>
-          <div class="input-wrap">
-            <label for="answer-input" class="sr-only">Your answer</label>
-            <input id="answer-input" class="transmission-input" type="text" maxlength="120" placeholder="Transmit an answer..." enterkeyhint="send" spellcheck="false" autocomplete="off">
-            <div class="drain-bar"><div class="drain-fill" id="drain-fill"></div></div>
-          </div>
-          <button type="submit" class="pixel-btn-coral pixel-box" id="btn-submit-answer">Send</button>
-        </form>
-        <div class="dive-aux-row">
-          <span>${escapeHtml(g.rules.label.toUpperCase())} · ${escapeHtml(g.rules.multiplier)}x · Enter autocorrects typos first · Enter again to submit</span>
-          <button type="button" class="aux-link" id="btn-quit-dive">Surface</button>
-        </div>
-      `
-      : `
-        <button type="button" class="pixel-btn-next" id="btn-next-signal">
-          ${v.is_complete ? 'VIEW DIVE LOG' : 'NEXT SIGNAL'}
+        <button type="button" class="flight-banner" id="btn-skip-launch" role="status">
+          <span class="flight-banner-dot" aria-hidden="true"></span>
+          <span>LAUNCHING FROM SUN → ${escapeHtml(g.launchTargetLabel)}</span>
+          <span class="flight-skip-hint">SKIP</span>
         </button>
-      `;
+      `
+      : !v
+        ? `
+          <div class="suggest-bar" id="suggest-bar" aria-live="polite" hidden></div>
+          <form class="transmission-form" id="answer-form" autocomplete="off">
+            <div class="sonar-timer" aria-label="Time remaining">
+              <svg viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="sonar-track" cx="22" cy="22" r="19"></circle>
+                <circle class="sonar-progress" id="sonar-progress" cx="22" cy="22" r="19" stroke-dasharray="${RING_CIRCUMFERENCE.toFixed(2)}" stroke-dashoffset="0"></circle>
+              </svg>
+              <span class="sonar-num" id="sonar-num">${q.time_limit_sec}</span>
+            </div>
+            <div class="input-wrap">
+              <label for="answer-input" class="sr-only">Your answer</label>
+              <input id="answer-input" class="transmission-input" type="text" maxlength="120" placeholder="Type an answer..." enterkeyhint="send" spellcheck="false" autocomplete="off">
+              <div class="drain-bar"><div class="drain-fill" id="drain-fill"></div></div>
+            </div>
+            <button type="submit" class="btn-primary" id="btn-submit-answer">Submit</button>
+          </form>
+          <div class="dive-aux-row">
+            <span>${escapeHtml(g.rules.label)} · ${escapeHtml(g.rules.multiplier)}x · Wrong answers let you keep trying until time runs out</span>
+            <button type="button" class="aux-link" id="btn-quit-dive">Exit</button>
+          </div>
+        `
+        : `
+          <button type="button" class="btn-primary" id="btn-next-signal">
+            <span>${v.is_complete ? 'View Mission Summary' : 'Next Prompt'}</span>
+            ${Icons.get('arrowRight', 16)}
+          </button>
+        `;
 
     els.viewRoot.innerHTML = `
       <section class="dive-screen">
         <div class="dive-hud">
-          <div class="hud-box hud-box--left pixel-box">
-            <span class="hud-label">DEPTH</span>
-            <span class="hud-val-cyan" id="hud-depth-val">${depthMeters}m</span>
+          <div class="hud-pill hud-pill--au">
+            <span class="hud-dot" aria-hidden="true"></span>
+            <span id="hud-au-val">${formatAu(g.totalScore)}</span>
           </div>
-          <div class="hud-center">
-            <div class="signal-squares" aria-hidden="true">${squaresHtml}</div>
-            <span class="signal-counter">SIGNAL ${q.number}/${g.totalQuestions}</span>
+          <div class="hud-progress-pill">
+            <div class="signal-dots" aria-hidden="true">${dotsHtml}</div>
+            <span class="signal-counter">${q.number} / ${g.totalQuestions}</span>
           </div>
-          <div class="hud-box hud-box--right pixel-box">
-            <span class="hud-label">SCORE</span>
-            <span class="hud-val-coral">${g.totalScore}</span>
+          <div class="hud-pill hud-pill--score">
+            <span>${g.totalScore} PTS</span>
           </div>
         </div>
 
@@ -738,6 +757,14 @@
         <div class="dive-dock">${dockHtml}</div>
       </section>
     `;
+
+    if (g.launching) {
+      const skipBtn = document.getElementById('btn-skip-launch');
+      if (skipBtn && typeof g.finishLaunch === 'function') {
+        skipBtn.addEventListener('click', g.finishLaunch);
+      }
+      return;
+    }
 
     if (!v) {
       state.autocorrectConfirmed = '';
@@ -757,6 +784,7 @@
         clearAutocorrectNotice(true);
         stopTimer();
         state.activeGame = null;
+        Space.resetToSun();
         location.hash = '#play';
       });
       setTimeout(() => input.focus(), 20);
@@ -770,7 +798,7 @@
   }
 
   async function handleSubmitAnswer(timedOut = false) {
-    if (!state.activeGame || state.activeGame.verdict || state.submitting) return;
+    if (!state.activeGame || state.activeGame.verdict || state.activeGame.launching || state.submitting) return;
 
     const input = document.getElementById('answer-input');
     const submitBtn = document.getElementById('btn-submit-answer');
@@ -778,15 +806,13 @@
 
     if (!timedOut && answerText === '') {
       if (input) input.focus();
-      showToast('Transmit an answer first.');
+      showToast('Type an answer first.');
       return;
     }
 
     state.submitting = true;
 
-    // Two-step Enter autocorrect (zero spoilers while typing):
-    // 1st Enter checks for typo correction only, replaces input & pauses.
-    // 2nd Enter submits the corrected spelling.
+    // Two-step Enter autocorrect (zero spoilers while typing)
     const answerLower = answerText.toLowerCase();
     if (!timedOut && answerText.length >= 4 && answerLower !== state.autocorrectConfirmed) {
       let topCorrection = null;
@@ -855,7 +881,6 @@
         if (submitBtn) submitBtn.disabled = false;
         Audio.verdict(res.status, null);
         showRejectNotice(res.submitted_text || answerText, res.message);
-        Sea.setCompanionText(res.status === 'duplicate' ? 'already used' : 'try again', 1800);
         announce(res.message || 'Not recognized. Try another answer.');
         return;
       }
@@ -864,30 +889,48 @@
       if (input) input.disabled = true;
 
       state.activeGame.totalScore = res.total_score;
-      state.activeGame.verdict = res;
       state.activeGame.history.push({ status: res.status, rarity_tier: res.rarity_tier });
 
-      const tierKey = res.status === 'valid' ? (res.rarity_tier || 'plankton') : 'miss';
-      const deltaMeters = toMeters(res.points_awarded);
-      Sea.setDepth(toMeters(res.total_score));
-      Sea.triggerDiveBurst(tierKey);
-      if (deltaMeters > 0) {
-        Audio.dive(deltaMeters);
-      }
-      Audio.verdict(res.status, res.rarity_tier);
-
       if (res.status === 'valid') {
-        const lbl = TIER_INFO[tierKey] ? TIER_INFO[tierKey].label.toLowerCase() : 'valid';
-        Sea.setCompanionText(`${lbl} · +${toMeters(res.points_awarded)}m`, 3000);
-        announce(`${lbl}. Plus ${res.points_awarded} points.`);
-      } else {
-        Sea.setCompanionText(res.status === 'timeout' ? 'radio silence' : 'missed signal', 3000);
-        announce(`Zero points. ${res.status}.`);
-      }
+        const tierKey = res.rarity_tier || 'plankton';
+        const planetLabel = TIER_INFO[tierKey] ? TIER_INFO[tierKey].short : 'ORBIT';
 
-      renderGameView();
+        // Play the zoomed-in cinematic Sun -> Planet rocket launch with fiery blast!
+        const currentToken = state.activeGame.sessionToken;
+        let finished = false;
+        const finishLaunch = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(launchTimer);
+          Space.finishLaunchNow();
+          setLaunchingMode(false);
+          if (!state.activeGame || state.activeGame.sessionToken !== currentToken) return;
+          state.activeGame.launching = false;
+          state.activeGame.finishLaunch = null;
+          state.activeGame.verdict = res;
+          Audio.verdict('valid', tierKey);
+          announce(`${planetLabel}. Plus ${res.points_awarded} points.`);
+          renderGameView();
+        };
+
+        state.activeGame.launching = true;
+        state.activeGame.launchTargetLabel = planetLabel;
+        state.activeGame.finishLaunch = finishLaunch;
+        Space.setAu(toAu(res.total_score));
+        Space.launchToTier(tierKey, LAUNCH_DURATION_MS / 1000, true);
+        Audio.launch(tierKey);
+        renderGameView();
+
+        const launchTimer = setTimeout(finishLaunch, LAUNCH_DURATION_MS);
+      } else {
+        Space.launchToTier(null);
+        Audio.verdict(res.status, null);
+        state.activeGame.verdict = res;
+        announce(`Zero points. ${res.status}.`);
+        renderGameView();
+      }
     } catch (err) {
-      showToast(err.message || 'Transmission failed.');
+      showToast(err.message || 'Submission failed.');
       if (input) input.disabled = false;
       if (submitBtn) submitBtn.disabled = false;
     } finally {
@@ -914,30 +957,45 @@
       state.activeGame.question = data.question;
       state.activeGame.totalScore = data.total_score;
       state.activeGame.verdict = null;
+      state.activeGame.launching = false;
+      Space.resetToSun();
       renderGameView();
     } catch (err) {
-      showToast(err.message || 'Could not load next signal.');
+      showToast(err.message || 'Could not load next prompt.');
       if (nextBtn) nextBtn.disabled = false;
     }
   }
 
-  /* ---------- View: Dive Results (#results/:token) ---------- */
+  /* ---------- View: Mission Summary (#results/:token) ---------- */
   async function renderResultsView(token) {
     stopTimer();
     setDivingMode(false);
     updateHeaderNav('results');
-    els.viewRoot.innerHTML = `<div class="panel-screen"><div class="loading-box">RETRIEVING DIVE LOG...</div></div>`;
+    els.viewRoot.innerHTML = `<div class="panel-screen"><div class="loading-box">Loading mission summary...</div></div>`;
 
     try {
       const data = await API.getSummary(token);
-      const totalDepth = toMeters(data.total_score);
-      Sea.setDepth(Math.max(450, totalDepth));
+      Space.setAu(toAu(data.total_score));
+
+      // Launch ship to the furthest planet reached in this round
+      let bestTierIdx = -1;
+      for (const row of data.breakdown) {
+        if (row.status === 'valid' && row.rarity_tier) {
+          const idx = VALID_TIERS.indexOf(row.rarity_tier);
+          if (idx > bestTierIdx) bestTierIdx = idx;
+        }
+      }
+      if (bestTierIdx >= 0) {
+        Space.launchToTier(VALID_TIERS[bestTierIdx], 1.25, false);
+      } else {
+        Space.resetToSun();
+      }
 
       const guestCallout = data.is_guest && !state.player
         ? `
           <div class="guest-note">
-            <span>Played as guest. Sign in to save dives and appear on the leaderboard.</span>
-            <button type="button" class="surface-sub-btn" id="results-signin">SIGN IN</button>
+            <span>Played as guest. Sign in to save missions and appear on the leaderboard.</span>
+            <button type="button" class="btn-secondary" id="results-signin">Sign In</button>
           </div>
         `
         : '';
@@ -946,11 +1004,11 @@
         const isValid = row.status === 'valid';
         const tier = isValid ? (row.rarity_tier || 'plankton') : 'miss';
         const tagLabel = isValid
-          ? (TIER_INFO[tier]?.label || 'VALID')
+          ? (TIER_INFO[tier]?.short || 'VALID')
           : row.status.toUpperCase();
-        const ansText = isValid ? escapeHtml(row.matched_answer) : escapeHtml(row.submitted_text || 'no signal');
+        const ansText = isValid ? escapeHtml(row.matched_answer) : escapeHtml(row.submitted_text || 'no answer');
         const rarest = (row.rarest_examples && row.rarest_examples.length > 0)
-          ? `Deepest options: ${row.rarest_examples.map((ex) => `${escapeHtml(ex.answer)} (${toMeters(ex.rarity_score)}m)`).join(', ')}`
+          ? `Outlier picks: ${row.rarest_examples.map((ex) => `${escapeHtml(ex.answer)} (${formatAu(ex.rarity_score)})`).join(', ')}`
           : '';
 
         return `
@@ -967,24 +1025,24 @@
               </div>
               ${isValid ? renderMeterTicks(row.base_rarity_score, tier) : `<span class="breakdown-rarest">${formatSeconds(row.time_taken_ms)}</span>`}
             </div>
-            <div class="breakdown-pts">+${row.points_awarded}<small>+${toMeters(row.points_awarded)}m</small></div>
+            <div class="breakdown-pts">+${row.points_awarded}<small>+${formatAu(row.points_awarded)}</small></div>
           </article>
         `;
       }).join('');
 
       els.viewRoot.innerHTML = `
         <section class="panel-screen">
-          <div class="terminal-card pixel-box">
+          <div class="terminal-card">
             <div class="results-banner">
               <div>
-                ${data.is_personal_best ? `<span class="pb-badge">★ NEW RECORD DEPTH</span>` : ''}
-                <div class="results-depth">${totalDepth}m</div>
-                <p class="results-sub">${escapeHtml(data.mode.name.toUpperCase())} · ${escapeHtml(data.difficulty_label.toUpperCase())} (${escapeHtml(data.multiplier)}x) · ${escapeHtml(data.player_name)}</p>
+                ${data.is_personal_best ? `<span class="pb-badge">NEW PERSONAL BEST</span>` : ''}
+                <div class="results-depth">${formatAu(data.total_score)}</div>
+                <p class="results-sub">${escapeHtml(data.mode.name)} · ${escapeHtml(data.difficulty_label)} (${escapeHtml(data.multiplier)}x) · ${escapeHtml(data.player_name)}</p>
               </div>
               <dl class="results-kpis">
                 <div><dt>SCORE</dt><dd>${data.total_score}</dd></div>
                 <div><dt>VALID</dt><dd>${data.valid_count}/${data.total_questions}</dd></div>
-                <div><dt>OUTLIERS</dt><dd>${data.outlier_count}</dd></div>
+                <div><dt>PLUTO HITS</dt><dd>${data.outlier_count}</dd></div>
               </dl>
             </div>
 
@@ -993,9 +1051,9 @@
             <div class="breakdown-list">${rows}</div>
 
             <div class="results-actions">
-              <button type="button" class="pixel-btn-coral pixel-box" id="btn-dive-again">DIVE AGAIN</button>
-              <a href="#modes" class="surface-sub-btn">MODES</a>
-              <a href="#leaderboard" class="surface-sub-btn">LEADERBOARD</a>
+              <button type="button" class="btn-primary" id="btn-dive-again">Play Again</button>
+              <a href="#modes" class="btn-secondary">Modes</a>
+              <a href="#leaderboard" class="btn-secondary">Leaderboard</a>
             </div>
           </div>
         </section>
@@ -1013,9 +1071,9 @@
       els.viewRoot.innerHTML = `
         <section class="panel-screen">
           <div class="empty-card">
-            <h3>DIVE LOG UNAVAILABLE</h3>
+            <h3>Mission Summary Unavailable</h3>
             <p>${escapeHtml(err.message || 'Could not load this round summary.')}</p>
-            <a href="#play" class="surface-sub-btn">RETURN TO SURFACE</a>
+            <a href="#play" class="btn-secondary">Return Home</a>
           </div>
         </section>
       `;
@@ -1027,11 +1085,11 @@
     stopTimer();
     setDivingMode(false);
     updateHeaderNav('leaderboard');
-    Sea.setDepth(920);
+    Space.resetToSun();
 
     const tabs = [
-      { slug: 'all', name: 'ALL MODES' },
-      ...state.modes.map((m) => ({ slug: m.slug, name: m.name.toUpperCase() })),
+      { slug: 'all', name: 'All Modes' },
+      ...state.modes.map((m) => ({ slug: m.slug, name: m.name })),
     ].map((t) => `
       <button type="button" role="tab" aria-selected="${t.slug === state.leaderboardMode}" class="filter-tab ${t.slug === state.leaderboardMode ? 'is-active' : ''}" data-lb="${escapeHtml(t.slug)}">${escapeHtml(t.name)}</button>
     `).join('');
@@ -1039,13 +1097,12 @@
     els.viewRoot.innerHTML = `
       <section class="panel-screen">
         <div class="panel-head-centered">
-          <div class="krill-logo krill-logo--compact">OUTLIER</div>
-          <h1 class="panel-title">Depth rankings</h1>
-          <p class="panel-lead">Deepest completed dives by registered captains across all modes.</p>
+          <h1 class="panel-title">Leaderboard</h1>
+          <p class="panel-lead">Furthest completed missions by registered players across all modes.</p>
         </div>
 
         <div class="filter-tabs" role="tablist" aria-label="Filter by mode">${tabs}</div>
-        <div id="lb-slot"><div class="loading-box">SCANNING SONAR...</div></div>
+        <div id="lb-slot"><div class="loading-box">Loading rankings...</div></div>
       </section>
     `;
 
@@ -1065,9 +1122,9 @@
       if (!data.entries || data.entries.length === 0) {
         slot.innerHTML = `
           <div class="empty-card">
-            <h3>NO LOGGED DIVES</h3>
-            <p>Sign in and complete a dive in this mode to claim the deepest record.</p>
-            <a href="#play" class="surface-sub-btn">START DIVE</a>
+            <h3>No Recorded Missions</h3>
+            <p>Sign in and complete a mission in this mode to claim the top rank.</p>
+            <a href="#play" class="btn-primary">Start Mission</a>
           </div>
         `;
         return;
@@ -1079,7 +1136,7 @@
           <td><strong>${escapeHtml(e.display_name)}</strong></td>
           <td>${escapeHtml(e.mode_name)}</td>
           <td>${escapeHtml(e.difficulty.toUpperCase())}</td>
-          <td class="score-cell">${toMeters(e.total_score)}m</td>
+          <td class="score-cell">${formatAu(e.total_score)}</td>
           <td class="tabular">${e.total_score}</td>
           <td class="tabular">${e.outlier_count}</td>
           <td class="tabular">${formatSeconds(e.total_time_ms)}</td>
@@ -1092,12 +1149,12 @@
             <thead>
               <tr>
                 <th>RANK</th>
-                <th>CAPTAIN</th>
+                <th>PLAYER</th>
                 <th>MODE</th>
                 <th>DIFF</th>
-                <th>DEPTH</th>
+                <th>DISTANCE</th>
                 <th>SCORE</th>
-                <th>OUTLIERS</th>
+                <th>PLUTO</th>
                 <th>TIME</th>
               </tr>
             </thead>
@@ -1117,25 +1174,24 @@
     }
   }
 
-  /* ---------- View: Player Log / Profile (#profile) ---------- */
+  /* ---------- View: Profile (#profile) ---------- */
   async function renderProfileView() {
     stopTimer();
     setDivingMode(false);
     updateHeaderNav('profile');
-    Sea.setDepth(840);
+    Space.resetToSun();
 
     if (!state.player) {
       els.viewRoot.innerHTML = `
         <section class="panel-screen">
           <div class="panel-head-centered">
-            <div class="krill-logo krill-logo--compact">OUTLIER</div>
-            <h1 class="panel-title">Captain log</h1>
-            <p class="panel-lead">Save dive histories, record depths, and outlier discoveries in MySQL.</p>
+            <h1 class="panel-title">Mission Log</h1>
+            <p class="panel-lead">Save your mission history, best distances, and Pluto outliers.</p>
           </div>
           <div class="empty-card">
-            <h3>NO ACTIVE SESSION</h3>
-            <p>Sign in or create an account to record your dives. Guest play still works on the surface.</p>
-            <button type="button" class="pixel-btn-coral pixel-box" id="profile-signin">SIGN IN</button>
+            <h3>Not Signed In</h3>
+            <p>Sign in or create an account to record your stats. Guest play is always available.</p>
+            <button type="button" class="btn-primary" id="profile-signin">Sign In</button>
           </div>
         </section>
       `;
@@ -1143,7 +1199,7 @@
       return;
     }
 
-    els.viewRoot.innerHTML = `<div class="panel-screen"><div class="loading-box">LOADING LOG...</div></div>`;
+    els.viewRoot.innerHTML = `<div class="panel-screen"><div class="loading-box">Loading mission log...</div></div>`;
 
     try {
       const data = await API.getProfile();
@@ -1153,7 +1209,7 @@
         <tr>
           <td><strong>${escapeHtml(m.name)}</strong></td>
           <td class="tabular">${m.rounds_played}</td>
-          <td class="score-cell">${toMeters(m.best_score)}m</td>
+          <td class="score-cell">${formatAu(m.best_score)}</td>
           <td class="tabular">${m.avg_score} pts</td>
           <td class="tabular">${m.outliers_found}</td>
         </tr>
@@ -1164,13 +1220,13 @@
             <tr class="is-clickable" data-round-token="${escapeHtml(r.session_token)}">
               <td><strong>${escapeHtml(r.mode_name)}</strong></td>
               <td>${escapeHtml(r.difficulty.toUpperCase())}</td>
-              <td class="score-cell">${toMeters(r.total_score)}m</td>
+              <td class="score-cell">${formatAu(r.total_score)}</td>
               <td class="tabular">${r.total_score}</td>
               <td class="tabular">${r.valid_count}/${r.total_questions}</td>
               <td>${escapeHtml(formatDate(r.completed_at))}</td>
             </tr>
           `).join('')
-        : `<tr><td colspan="6">No dives recorded yet.</td></tr>`;
+        : `<tr><td colspan="6">No missions recorded yet.</td></tr>`;
 
       els.viewRoot.innerHTML = `
         <section class="panel-screen">
@@ -1180,24 +1236,24 @@
           </div>
 
           <dl class="stats-grid">
-            <div class="stat-card"><dt>DIVES</dt><dd>${s.games_played}</dd></div>
-            <div class="stat-card is-accent"><dt>MAX DEPTH</dt><dd>${toMeters(s.best_score)}m</dd></div>
+            <div class="stat-card"><dt>MISSIONS</dt><dd>${s.games_played}</dd></div>
+            <div class="stat-card is-accent"><dt>MAX DISTANCE</dt><dd>${formatAu(s.best_score)}</dd></div>
             <div class="stat-card"><dt>ACCURACY</dt><dd>${s.accuracy_pct}%</dd></div>
-            <div class="stat-card"><dt>OUTLIERS</dt><dd>${s.outliers_found}</dd></div>
+            <div class="stat-card"><dt>PLUTO HITS</dt><dd>${s.outliers_found}</dd></div>
           </dl>
 
-          <h2 class="section-heading">BY FREQUENCY</h2>
+          <h2 class="section-heading">BY MODE</h2>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>MODE</th><th>DIVES</th><th>MAX DEPTH</th><th>AVG</th><th>OUTLIERS</th></tr></thead>
+              <thead><tr><th>MODE</th><th>MISSIONS</th><th>BEST DIST</th><th>AVG</th><th>PLUTO</th></tr></thead>
               <tbody>${modeRows}</tbody>
             </table>
           </div>
 
-          <h2 class="section-heading">RECENT DIVES</h2>
+          <h2 class="section-heading">RECENT MISSIONS</h2>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>MODE</th><th>DIFF</th><th>DEPTH</th><th>SCORE</th><th>VALID</th><th>DATE</th></tr></thead>
+              <thead><tr><th>MODE</th><th>DIFF</th><th>DISTANCE</th><th>SCORE</th><th>VALID</th><th>DATE</th></tr></thead>
               <tbody>${histRows}</tbody>
             </table>
           </div>
@@ -1216,6 +1272,7 @@
 
   /* ---------- Router & Boot ---------- */
   function handleRoute() {
+    setLaunchingMode(false);
     const raw = (location.hash || '#play').slice(1);
     if (raw.startsWith('results/')) {
       const token = raw.slice('results/'.length).trim();
@@ -1250,24 +1307,27 @@
   }
 
   async function init() {
-    document.getElementById('nav-ico-dive').innerHTML = Icons.get('dive', 15);
+    document.getElementById('nav-ico-play').innerHTML = Icons.get('orbit', 15);
     document.getElementById('nav-ico-modes').innerHTML = Icons.get('modes', 15);
     document.getElementById('nav-ico-lb').innerHTML = Icons.get('trophy', 15);
     document.getElementById('nav-ico-log').innerHTML = Icons.get('log', 15);
     els.btnCloseAuth.innerHTML = Icons.get('x', 16);
-    els.companionSprite.innerHTML = Icons.companion();
+
+    let savedTheme = 'dark';
+    try {
+      savedTheme = localStorage.getItem('outlier_theme') || 'dark';
+    } catch {}
+    applyTheme(savedTheme);
+
+    els.themeBtn.addEventListener('click', () => {
+      Audio.click();
+      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+    });
 
     syncMuteIcon();
     els.muteBtn.addEventListener('click', () => {
       Audio.toggleMute();
       syncMuteIcon();
-    });
-
-    els.companionBtn.addEventListener('click', () => {
-      Audio.ping();
-      const tip = COMPANION_TIPS[state.tipIdx % COMPANION_TIPS.length];
-      state.tipIdx++;
-      Sea.setCompanionText(tip, 3200);
     });
 
     els.btnCloseAuth.addEventListener('click', closeAuthModal);
@@ -1288,11 +1348,11 @@
     });
     els.authForm.addEventListener('submit', handleAuthSubmit);
 
-    Sea.init();
-    Sea.onDepthChange((meters) => {
-      const depthEl = document.getElementById('hud-depth-val');
-      if (depthEl) {
-        depthEl.textContent = `${meters}m`;
+    Space.init();
+    Space.onAuChange((au) => {
+      const auEl = document.getElementById('hud-au-val');
+      if (auEl) {
+        auEl.textContent = `${au.toFixed(1)} AU`;
       }
     });
 
