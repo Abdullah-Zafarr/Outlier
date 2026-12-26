@@ -4,12 +4,12 @@
   'use strict';
 
   const PLANETS = [
-    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.215, yFrac: 0.905, radius: 17 },
-    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.145, yFrac: 0.62,  radius: 27 },
-    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.22,  yFrac: 0.36,  radius: 31 },
-    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.44,  yFrac: 0.725, radius: 54 },
-    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.745, yFrac: 0.615, radius: 44, isWide: true },
-    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.835, yFrac: 0.245, radius: 29 },
+    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.21,  yFrac: 0.80,  radius: 19 },
+    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.125, yFrac: 0.585, radius: 30 },
+    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.185, yFrac: 0.445, radius: 33 },
+    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.255, yFrac: 0.285, radius: 56 },
+    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.81,  yFrac: 0.54,  radius: 46, isWide: true },
+    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.86,  yFrac: 0.27,  radius: 26 },
   ];
 
   const TIER_TO_PLANET = {};
@@ -58,7 +58,7 @@
       osc.stop(now + dur + 0.03);
     }
 
-    function rocketRumble(durationSec = 2.0) {
+    function rocketRumble(durationSec = 4.0) {
       const c = ensureCtx();
       if (!c) return;
       const sampleRate = c.sampleRate;
@@ -80,7 +80,7 @@
       filter.type = 'lowpass';
       const now = c.currentTime;
       filter.frequency.setValueAtTime(140, now);
-      filter.frequency.exponentialRampToValueAtTime(520, now + 0.65);
+      filter.frequency.exponentialRampToValueAtTime(520, now + durationSec * 0.31);
       filter.frequency.exponentialRampToValueAtTime(220, now + durationSec);
 
       const g = c.createGain();
@@ -118,7 +118,7 @@
         tone(280, 0.18, 'sine', 0.05, 0, 420);
         tone(420, 0.22, 'triangle', 0.045, 0.08, 560);
       },
-      launch(tierKey) {
+      launch(tierKey, durationSec = 5.7) {
         const chords = {
           plankton:   [330, 440],
           too_clever: [370, 494],
@@ -128,10 +128,11 @@
           outlier:    [523, 659, 784, 1046],
         };
         const notes = chords[tierKey] || chords.schooler;
-        rocketRumble(2.1);
-        tone(120, 0.7, 'sawtooth', 0.025, 0.05, 340);
+        const scale = Math.max(0.5, durationSec / 2.85);
+        rocketRumble(2.1 * scale);
+        tone(120, 0.7 * scale, 'sawtooth', 0.025, 0.05, 340);
         notes.forEach((n, idx) => {
-          tone(n, 0.42, 'sine', 0.045, 1.55 + idx * 0.11);
+          tone(n, 0.42, 'sine', 0.045, 1.55 * scale + idx * 0.11);
         });
       },
       verdict(status, tierKey) {
@@ -172,6 +173,10 @@
     let stars = [];
     let particles = [];
     let sprites = null;
+    let backdropCanvas = null;
+    const gradedSprites = {};
+    const reducedMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Cinematic camera state (zooms smoothly into Sun ignition and tracks rocket to destination planet)
     const cam = {
@@ -192,7 +197,7 @@
       active: false,
       cinematic: false,
       elapsed: 0,
-      duration: 2.8,
+      duration: 5.6,
       targetKey: null,
       landedKey: null,
       ignitionPulse: 0,
@@ -213,26 +218,27 @@
     }
 
     function getSunPos() {
-      const r = Math.max(104, Math.min(172, Math.min(width, height) * 0.215));
+      const r = Math.max(138, Math.min(228, Math.min(width, height) * 0.275));
       return {
-        x: width * 0.015,
-        y: height * 0.945,
+        x: width * 0.004,
+        y: height * 0.955,
         r,
       };
     }
 
     function getPlanetPos(planet) {
       const sun = getSunPos();
+      const minY = Math.max(134, 88 + planet.radius * getScale() * 1.15);
       const baseX = width * planet.xFrac;
-      const baseY = Math.max(134, height * planet.yFrac);
+      const baseY = Math.max(minY, height * planet.yFrac);
       const dist = Math.hypot(baseX - sun.x, baseY - sun.y);
       const baseAng = Math.atan2(baseY - sun.y, baseX - sun.x);
       // Gentle slow orbital breathing
-      const drift = Math.sin(elapsed * 0.10 + planet.xFrac * 10) * 0.006;
+      const drift = Math.sin(elapsed * 0.10 + planet.xFrac * 10) * 0.005;
       const ang = baseAng + drift;
       return {
         x: sun.x + Math.cos(ang) * dist,
-        y: Math.max(128, sun.y + Math.sin(ang) * dist),
+        y: Math.max(minY, sun.y + Math.sin(ang) * dist),
         dist,
         angle: ang,
       };
@@ -241,8 +247,8 @@
     function getLaunchPadPos() {
       const sun = getSunPos();
       return {
-        x: sun.x + sun.r * 0.92,
-        y: sun.y - sun.r * 0.80,
+        x: sun.x + sun.r * 0.76,
+        y: sun.y - sun.r * 0.78,
       };
     }
 
@@ -263,7 +269,7 @@
         ? Math.min(250, len * 0.30)
         : Math.min(135, len * 0.22);
       const cx = mx + nx * lift;
-      const cy = Math.max(118, my + ny * lift);
+      const cy = Math.max(142, my + ny * lift);
 
       const u = 1 - t;
       const x = u * u * sx + 2 * u * t * cx + t * t * dst.x;
@@ -273,17 +279,225 @@
       return { x, y, heading: Math.atan2(ty, tx), sx, sy, cx, cy, ex: dst.x, ey: dst.y };
     }
 
+    /* ---------- Deterministic Noise & Procedural Space Caches ---------- */
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function hash2D(ix, iy) {
+      let h = (ix * 374761393 + iy * 668265263) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+
+    function noise2D(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = hash2D(ix, iy);
+      const b = hash2D(ix + 1, iy);
+      const c = hash2D(ix, iy + 1);
+      const d = hash2D(ix + 1, iy + 1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    function fbm2D(x, y, octaves = 4) {
+      let value = 0;
+      let amp = 0.5;
+      let freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        value += amp * noise2D(x * freq, y * freq);
+        freq *= 2.02;
+        amp *= 0.5;
+      }
+      return value;
+    }
+
+    function buildBackdropCache() {
+      if (width <= 0 || height <= 0) return;
+      if (!backdropCanvas) backdropCanvas = document.createElement('canvas');
+      backdropCanvas.width = Math.round(width * dpr);
+      backdropCanvas.height = Math.round(height * dpr);
+      const bctx = backdropCanvas.getContext('2d');
+      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const light = isLight();
+      const rng = mulberry32(42071);
+
+      // Base deep-space or daylight astronomical sky gradient
+      const grad = bctx.createRadialGradient(
+        width * 0.03, height * 0.92, 30,
+        width * 0.54, height * 0.40, Math.max(width, height) * 1.18
+      );
+      if (light) {
+        grad.addColorStop(0, '#FFF5E0');
+        grad.addColorStop(0.28, '#F2F6FC');
+        grad.addColorStop(0.66, '#E5EDF8');
+        grad.addColorStop(1, '#D7E2F4');
+      } else {
+        grad.addColorStop(0, '#280E04');
+        grad.addColorStop(0.20, '#0C0504');
+        grad.addColorStop(0.50, '#040406');
+        grad.addColorStop(1, '#020203');
+      }
+      bctx.fillStyle = grad;
+      bctx.fillRect(0, 0, width, height);
+
+      // Low-res fBm pixel-buffer galaxy / nebula clutter scaled smoothly
+      const nebW = 320;
+      const nebH = Math.max(120, Math.round(nebW * (height / Math.max(1, width))));
+      const nebCanvas = document.createElement('canvas');
+      nebCanvas.width = nebW;
+      nebCanvas.height = nebH;
+      const nctx = nebCanvas.getContext('2d');
+      const img = nctx.createImageData(nebW, nebH);
+      const data = img.data;
+
+      for (let py = 0; py < nebH; py++) {
+        const ny = py / nebH;
+        for (let px = 0; px < nebW; px++) {
+          const nx = px / nebW;
+          const idx = (py * nebW + px) * 4;
+
+          // Domain-warped noise for wispy galactic filaments and dark dust lanes
+          const wx = fbm2D(nx * 3.1 + 1.4, ny * 3.1 + 0.8, 3);
+          const wy = fbm2D(nx * 3.1 + 5.2, ny * 3.1 + 3.7, 3);
+          const cloud = fbm2D(nx * 4.4 + wx * 1.35, ny * 4.4 + wy * 1.35, 4);
+          const fine = fbm2D(nx * 10.5 - wy * 0.9, ny * 10.5 + wx * 0.9, 3);
+          const dust = Math.max(0.22, Math.min(1, 1.35 - fbm2D(nx * 6.8 + 9.1, ny * 6.8 + 2.3, 4) * 1.28));
+
+          // Keep central card area calm so foreground trivia UI retains high contrast
+          const cdx = (nx - 0.48) / 0.28;
+          const cdy = (ny - 0.50) / 0.28;
+          const centerAtten = Math.min(1, Math.max(0.20, Math.hypot(cdx, cdy) * 0.92));
+
+          // Right-side indigo-violet Milky Way & galaxy star-cloud cluster
+          const gx = (nx - 0.90) / 0.27;
+          const gy = (ny - 0.30) / 0.35;
+          const rightCluster = Math.exp(-(gx * gx + gy * gy) * 1.05);
+
+          // Upper-right swirling core
+          const ux = (nx - 0.95) / 0.21;
+          const uy = (ny - 0.22) / 0.23;
+          const upperCore = Math.exp(-(ux * ux + uy * uy) * 1.35);
+
+          // Diagonal faint Milky Way band from upper-right toward upper-mid-left
+          const bandDist = Math.abs((ny - 0.38) + (nx - 0.65) * 0.48);
+          const bandMask = Math.exp(-bandDist * bandDist * 19.0) * (0.28 + 0.72 * nx);
+
+          // Lower-right smoky crimson/ember cosmic dust wisps
+          const rx = (nx - 0.80) / 0.24;
+          const ry = (ny - 0.78) / 0.23;
+          const warmCluster = Math.exp(-(rx * rx + ry * ry) * 1.35);
+
+          const indigo = Math.max(0, (cloud * 1.05 + fine * 0.36 - 0.44)) * (rightCluster * 1.18 + bandMask * 0.22) * dust;
+          const violet = Math.max(0, (cloud * 0.96 + fine * 0.42 - 0.48)) * (rightCluster * 0.96 + upperCore * 0.85) * dust;
+          const starCloud = Math.max(0, (fine * 0.92 + cloud * 0.56 - 0.66)) * (rightCluster * 1.10 + upperCore * 1.10) * dust;
+          const crimson = Math.max(0, (cloud * 1.08 + fine * 0.50 - 0.44)) * warmCluster * dust;
+          const amber = Math.max(0, (fine * 0.98 + cloud * 0.44 - 0.54)) * warmCluster * dust;
+
+          if (light) {
+            const wash = (indigo * 0.14 + violet * 0.10 + bandMask * 0.05 * cloud) * centerAtten;
+            data[idx] = 48;
+            data[idx + 1] = 68;
+            data[idx + 2] = 128;
+            data[idx + 3] = Math.min(48, Math.round(wash * 255));
+          } else {
+            const coolR = indigo * 36 + violet * 68 + starCloud * 148;
+            const coolG = indigo * 46 + violet * 56 + starCloud * 168;
+            const coolB = indigo * 98 + violet * 118 + starCloud * 214;
+            const coolA = Math.min(0.46, (indigo * 0.44 + violet * 0.38 + starCloud * 0.42) * centerAtten);
+
+            const warmR = crimson * 172 + amber * 200;
+            const warmG = crimson * 34 + amber * 62;
+            const warmB = crimson * 42 + amber * 28;
+            const warmA = Math.min(0.50, (crimson * 0.52 + amber * 0.36) * centerAtten);
+
+            const totalA = Math.min(0.54, Math.max(coolA, warmA) + Math.min(coolA, warmA) * 0.35);
+            data[idx] = Math.min(255, Math.round((coolR + warmR) * centerAtten * 1.15));
+            data[idx + 1] = Math.min(255, Math.round((coolG + warmG) * centerAtten * 1.15));
+            data[idx + 2] = Math.min(255, Math.round((coolB + warmB) * centerAtten * 1.15));
+            data[idx + 3] = Math.min(138, Math.round(totalA * 255));
+          }
+        }
+      }
+      nctx.putImageData(img, 0, 0);
+
+      bctx.save();
+      bctx.imageSmoothingEnabled = true;
+      bctx.imageSmoothingQuality = 'high';
+      if (!light) bctx.globalCompositeOperation = 'screen';
+      bctx.drawImage(nebCanvas, 0, 0, width, height);
+      bctx.restore();
+
+      // Dense static micro-starfield (~850 stars), ~45% concentrated along the galaxy clutter
+      const starColors = ['#FFFFFF', '#DCEBFF', '#BFDBFE', '#FEF3C7', '#DDD6FE', '#FDBA74'];
+      const microCount = Math.min(950, Math.max(720, Math.round((width * height) / 1450)));
+      for (let i = 0; i < microCount; i++) {
+        let sx;
+        let sy;
+        const inCluster = rng() < 0.45;
+        if (inCluster) {
+          if (rng() < 0.68) {
+            // Right-side galaxy/Milky Way cloud
+            sx = width * (0.64 + Math.pow(rng(), 0.72) * 0.36);
+            sy = height * (0.04 + rng() * 0.88);
+          } else {
+            // Faint diagonal Milky Way sweep
+            const t = rng();
+            sx = width * (0.28 + t * 0.72);
+            const bandCenter = 0.38 - (sx / width - 0.65) * 0.48;
+            sy = height * (bandCenter + (rng() + rng() - 1) * 0.22);
+          }
+        } else {
+          sx = rng() * width;
+          sy = rng() * height;
+        }
+        const r = 0.35 + Math.pow(rng(), 2.2) * 0.8;
+        const alpha = light
+          ? (0.06 + rng() * 0.14)
+          : ((inCluster ? 0.22 : 0.16) + rng() * (inCluster ? 0.62 : 0.48));
+        bctx.fillStyle = light ? '#1E3A8A' : starColors[Math.floor(rng() * starColors.length)];
+        bctx.globalAlpha = alpha;
+        bctx.beginPath();
+        bctx.arc(sx, sy, r, 0, Math.PI * 2);
+        bctx.fill();
+      }
+      bctx.globalAlpha = 1;
+    }
+
+    function rebuildStaticCaches() {
+      buildBackdropCache();
+    }
+
     function seedStars() {
       stars = [];
-      const count = Math.min(200, Math.max(100, Math.round((width * height) / 8500)));
+      const tints = ['#FFFFFF', '#DCEBFF', '#BFDBFE', '#FEF3C7', '#DDD6FE', '#FDBA74'];
+      const count = Math.min(240, Math.max(180, Math.round((width * height) / 6800)));
+      const sparkleBudget = 20;
       for (let i = 0; i < count; i++) {
+        const isSparkle = i < sparkleBudget;
         stars.push({
           x: Math.random() * width,
           y: Math.random() * height,
-          r: Math.random() < 0.14 ? 1.55 : (0.55 + Math.random() * 0.85),
-          alpha: 0.24 + Math.random() * 0.70,
+          r: isSparkle
+            ? (1.25 + Math.random() * 0.65)
+            : (Math.random() < 0.16 ? 1.4 : (0.55 + Math.random() * 0.75)),
+          alpha: isSparkle ? (0.72 + Math.random() * 0.26) : (0.28 + Math.random() * 0.66),
           phase: Math.random() * Math.PI * 2,
-          speed: 0.5 + Math.random() * 1.4,
+          speed: 0.45 + Math.random() * 1.35,
+          color: tints[Math.floor(Math.random() * tints.length)],
+          sparkle: isSparkle,
         });
       }
     }
@@ -303,6 +517,7 @@
       cam.targetX = width * 0.5;
       cam.targetY = height * 0.5;
       seedStars();
+      rebuildStaticCaches();
     }
 
     function easeOutCubic(t) {
@@ -359,40 +574,179 @@
     function getFlyProgress() {
       if (!flight.active) return flight.landedKey ? 1 : 0;
       const norm = Math.min(1, flight.elapsed / flight.duration);
-      const ignitionEnd = flight.cinematic ? 0.25 : 0.08;
-      const flyEnd = flight.cinematic ? 0.84 : 0.98;
+      const ignitionEnd = flight.cinematic ? 0.19 : 0.08;
+      const flyEnd = flight.cinematic ? 0.87 : 0.98;
       if (norm <= ignitionEnd) return 0;
       if (norm >= flyEnd) return 1;
       return easeInOutCubic((norm - ignitionEnd) / (flyEnd - ignitionEnd));
     }
 
+    function getGradedSprite(key, img) {
+      if (!img || !img.complete || img.naturalWidth <= 0) return img;
+      const light = isLight();
+      const cacheKey = `${key}_${light ? 'L' : 'D'}`;
+      if (gradedSprites[cacheKey]) return gradedSprites[cacheKey];
+
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const gctx = off.getContext('2d');
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const rad = Math.min(w, h) * 0.47;
+
+      const filters = {
+        sun:     'saturate(1.85) hue-rotate(-14deg) brightness(1.16) contrast(1.14)',
+        mercury: 'saturate(0.85) sepia(0.24) contrast(1.16) brightness(0.96)',
+        venus:   'saturate(2.25) hue-rotate(-24deg) contrast(1.24) brightness(0.86)',
+        earth:   'saturate(1.32) contrast(1.14) brightness(1.06)',
+        jupiter: 'saturate(1.34) contrast(1.16) brightness(1.02)',
+        saturn:  'saturate(1.24) contrast(1.14) brightness(1.04) sepia(0.10)',
+        pluto:   'saturate(1.7) contrast(1.16) brightness(0.95)',
+      };
+
+      gctx.filter = filters[key] || 'none';
+      gctx.drawImage(img, 0, 0, w, h);
+      gctx.filter = 'none';
+
+      gctx.save();
+      gctx.globalCompositeOperation = 'source-atop';
+
+      if (key === 'sun') {
+        const sg = gctx.createRadialGradient(cx, cy, rad * 0.12, cx, cy, Math.max(w, h) * 0.52);
+        sg.addColorStop(0.0, 'rgba(255, 240, 145, 0.34)');
+        sg.addColorStop(0.55, 'rgba(255, 112, 10, 0.50)');
+        sg.addColorStop(1.0, 'rgba(225, 42, 0, 0.62)');
+        gctx.fillStyle = sg;
+        gctx.fillRect(0, 0, w, h);
+      } else if (key === 'mercury') {
+        if (!light) {
+          const sh = gctx.createRadialGradient(cx - rad * 0.36, cy + rad * 0.34, rad * 0.16, cx + rad * 0.18, cy - rad * 0.18, rad * 1.18);
+          sh.addColorStop(0.0, 'rgba(255, 224, 192, 0.10)');
+          sh.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(2, 2, 4, 0.72)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+        }
+      } else if (key === 'venus') {
+        gctx.globalCompositeOperation = 'source-atop';
+        const tint = gctx.createRadialGradient(cx - rad * 0.30, cy + rad * 0.28, rad * 0.12, cx, cy, rad * 1.05);
+        tint.addColorStop(0.0, 'rgba(255, 138, 42, 0.28)');
+        tint.addColorStop(0.58, 'rgba(218, 68, 16, 0.36)');
+        tint.addColorStop(1.0, 'rgba(124, 24, 6, 0.44)');
+        gctx.fillStyle = tint;
+        gctx.fillRect(0, 0, w, h);
+
+        if (!light) {
+          const sh = gctx.createRadialGradient(cx - rad * 0.38, cy + rad * 0.38, rad * 0.18, cx + rad * 0.14, cy - rad * 0.14, rad * 1.12);
+          sh.addColorStop(0.0, 'rgba(255, 184, 108, 0.18)');
+          sh.addColorStop(0.42, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(4, 2, 2, 0.76)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+        }
+      } else if (key === 'earth') {
+        if (!light) {
+          const sh = gctx.createRadialGradient(cx - rad * 0.32, cy + rad * 0.22, rad * 0.25, cx + rad * 0.20, cy - rad * 0.12, rad * 1.18);
+          sh.addColorStop(0.0, 'rgba(186, 230, 255, 0.16)');
+          sh.addColorStop(0.52, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(2, 4, 10, 0.52)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+        }
+      } else if (key === 'jupiter') {
+        if (!light) {
+          const sh = gctx.createRadialGradient(cx - rad * 0.42, cy - rad * 0.12, rad * 0.22, cx + rad * 0.18, cy + rad * 0.12, rad * 1.16);
+          sh.addColorStop(0.0, 'rgba(255, 232, 198, 0.12)');
+          sh.addColorStop(0.46, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(3, 2, 4, 0.80)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+        }
+      } else if (key === 'saturn') {
+        if (!light) {
+          // Restrict sphere terminator shadow tightly to central globe axis so rings stay unclipped
+          gctx.save();
+          gctx.beginPath();
+          gctx.ellipse(cx, cy, w * 0.185, h * 0.355, -0.28, 0, Math.PI * 2);
+          gctx.clip();
+          const sh = gctx.createRadialGradient(cx - w * 0.08, cy - h * 0.04, w * 0.05, cx + w * 0.08, cy + h * 0.06, w * 0.25);
+          sh.addColorStop(0.0, 'rgba(255, 236, 196, 0.10)');
+          sh.addColorStop(0.50, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(4, 3, 6, 0.62)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+          gctx.restore();
+        }
+      } else if (key === 'pluto') {
+        // Re-grade pale grey Pluto into deep cobalt-sapphire orb matching reference
+        gctx.globalCompositeOperation = 'source-atop';
+        const pg = gctx.createRadialGradient(cx - rad * 0.34, cy - rad * 0.32, rad * 0.08, cx + rad * 0.16, cy + rad * 0.18, rad * 1.15);
+        pg.addColorStop(0.0, 'rgba(96, 168, 255, 0.62)');
+        pg.addColorStop(0.48, 'rgba(20, 62, 196, 0.76)');
+        pg.addColorStop(1.0, light ? 'rgba(14, 38, 128, 0.72)' : 'rgba(4, 8, 28, 0.88)');
+        gctx.fillStyle = pg;
+        gctx.fillRect(0, 0, w, h);
+
+        // Crisp sunlit upper-left icy cyan rim highlight
+        const rim = gctx.createRadialGradient(cx - rad * 0.56, cy - rad * 0.52, rad * 0.04, cx - rad * 0.38, cy - rad * 0.34, rad * 0.55);
+        rim.addColorStop(0.0, 'rgba(186, 230, 255, 0.42)');
+        rim.addColorStop(1.0, 'rgba(56, 148, 255, 0)');
+        gctx.fillStyle = rim;
+        gctx.fillRect(0, 0, w, h);
+      }
+
+      gctx.restore();
+      gctx.globalCompositeOperation = 'source-over';
+      gradedSprites[cacheKey] = off;
+      return off;
+    }
+
     function drawBackdrop() {
       const light = isLight();
-      const grad = ctx.createRadialGradient(
-        width * 0.04, height * 0.94, 30,
-        width * 0.52, height * 0.38, Math.max(width, height) * 1.18
-      );
-      if (light) {
-        grad.addColorStop(0, '#FFF5E0');
-        grad.addColorStop(0.28, '#F2F6FC');
-        grad.addColorStop(0.68, '#E6EDF8');
-        grad.addColorStop(1, '#D8E2F3');
+      if (backdropCanvas) {
+        ctx.drawImage(backdropCanvas, 0, 0, width, height);
       } else {
-        grad.addColorStop(0, '#221B35');
-        grad.addColorStop(0.26, '#0C1329');
-        grad.addColorStop(0.66, '#070C1B');
-        grad.addColorStop(1, '#040712');
+        ctx.fillStyle = light ? '#E5EDF8' : '#020203';
+        ctx.fillRect(0, 0, width, height);
       }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
 
       for (const s of stars) {
-        const twinkle = 0.65 + 0.35 * Math.sin(elapsed * s.speed + s.phase);
-        const a = s.alpha * twinkle * (light ? 0.18 : 0.85);
-        ctx.fillStyle = light ? `rgba(30, 58, 138, ${a})` : `rgba(226, 238, 255, ${a})`;
+        const twinkle = reducedMotion ? 1.0 : (0.62 + 0.38 * Math.sin(elapsed * s.speed + s.phase));
+        const a = s.alpha * twinkle * (light ? 0.20 : 0.92);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = light ? '#1E3A8A' : s.color;
+
+        if (s.sparkle && !light) {
+          // Soft tiny halo + subtle 4-point diffraction cross on hero stars
+          const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 3.8);
+          g.addColorStop(0, s.color);
+          g.addColorStop(0.35, 'rgba(220, 235, 255, 0.36)');
+          g.addColorStop(1, 'rgba(220, 235, 255, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * 3.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          const spikeLen = s.r * 4.2;
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(s.x - spikeLen, s.y);
+          ctx.lineTo(s.x + spikeLen, s.y);
+          ctx.moveTo(s.x, s.y - spikeLen);
+          ctx.lineTo(s.x, s.y + spikeLen);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = light ? '#1E3A8A' : s.color;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
     }
 
@@ -408,10 +762,10 @@
         ctx.beginPath();
         ctx.arc(sun.x, sun.y, pos.dist, -Math.PI * 0.6, 0.3);
         if (isTarget) {
-          ctx.strokeStyle = light ? 'rgba(37, 99, 235, 0.38)' : 'rgba(56, 189, 248, 0.38)';
+          ctx.strokeStyle = light ? 'rgba(220, 38, 38, 0.46)' : 'rgba(239, 68, 68, 0.52)';
           ctx.lineWidth = 1.3;
         } else {
-          ctx.strokeStyle = light ? 'rgba(15, 23, 42, 0.09)' : 'rgba(148, 163, 184, 0.16)';
+          ctx.strokeStyle = light ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.13)';
           ctx.lineWidth = 1;
         }
         ctx.stroke();
@@ -424,26 +778,28 @@
       const light = isLight();
       const pulse = 1 + Math.sin(elapsed * 1.4) * 0.025;
 
-      // Smooth warm ambient solar corona glow (no jagged wave lines)
-      const glow = ctx.createRadialGradient(sun.x, sun.y, sun.r * 0.65, sun.x, sun.y, sun.r * 2.55 * pulse);
-      glow.addColorStop(0, light ? 'rgba(251, 146, 60, 0.42)' : 'rgba(251, 146, 60, 0.50)');
-      glow.addColorStop(0.40, light ? 'rgba(251, 191, 36, 0.14)' : 'rgba(245, 158, 11, 0.16)');
-      glow.addColorStop(0.75, 'rgba(234, 88, 12, 0.04)');
-      glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      // Blazing molten orange-red solar corona glow lighting the lower-left sky & Earth limb
+      const glowR = sun.r * 2.85 * pulse;
+      const glow = ctx.createRadialGradient(sun.x, sun.y, sun.r * 0.58, sun.x, sun.y, glowR);
+      glow.addColorStop(0, light ? 'rgba(255, 132, 32, 0.48)' : 'rgba(255, 118, 18, 0.70)');
+      glow.addColorStop(0.34, light ? 'rgba(251, 146, 60, 0.18)' : 'rgba(235, 58, 12, 0.30)');
+      glow.addColorStop(0.68, light ? 'rgba(234, 88, 12, 0.05)' : 'rgba(155, 24, 6, 0.08)');
+      glow.addColorStop(1, 'rgba(120, 15, 0, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(sun.x, sun.y, sun.r * 2.55 * pulse, 0, Math.PI * 2);
+      ctx.arc(sun.x, sun.y, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Photorealistic NASA Sun sprite slowly rotating
+      // Photorealistic molten-orange Sun sprite slowly rotating
       const sunImg = sprites && sprites.sun;
       if (sunImg && sunImg.complete && sunImg.naturalWidth > 0) {
+        const gradedSun = getGradedSprite('sun', sunImg);
         // Disk occupies ~68% of sun.png width, so scale up cleanly so disk matches sun.r
         const drawR = sun.r / 0.68;
         ctx.save();
         ctx.translate(sun.x, sun.y);
         ctx.rotate(elapsed * 0.015);
-        ctx.drawImage(sunImg, -drawR, -drawR, drawR * 2, drawR * 2);
+        ctx.drawImage(gradedSun, -drawR, -drawR, drawR * 2, drawR * 2);
         ctx.restore();
       }
 
@@ -479,11 +835,17 @@
       ctx.save();
 
       // Subtle atmospheric / target halo
-      if (isTarget || p.key === 'pluto' || p.key === 'earth') {
-        const haloR = r * (isTarget ? 2.4 : 1.75);
-        const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.72, pos.x, pos.y, haloR);
-        const col = p.key === 'pluto' ? '251, 191, 36' : '56, 189, 248';
-        halo.addColorStop(0, `rgba(${col}, ${isTarget ? 0.34 : 0.16})`);
+      if (isTarget || p.key === 'pluto' || p.key === 'earth' || p.key === 'venus') {
+        const haloR = r * (isTarget ? 2.45 : 1.78);
+        const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.70, pos.x, pos.y, haloR);
+        const col = isTarget
+          ? '239, 68, 68'
+          : p.key === 'pluto'
+            ? '59, 130, 246'
+            : p.key === 'venus'
+              ? '234, 88, 12'
+              : '251, 146, 60';
+        halo.addColorStop(0, `rgba(${col}, ${isTarget ? 0.34 : 0.18})`);
         halo.addColorStop(1, `rgba(${col}, 0)`);
         ctx.fillStyle = halo;
         ctx.beginPath();
@@ -492,24 +854,45 @@
       }
 
       if (img && img.complete && img.naturalWidth > 0) {
+        const graded = getGradedSprite(p.key, img);
         if (p.isWide) {
           // Saturn PNG includes wide tilted rings (~460x260)
           const halfW = r * 2.55;
           const halfH = halfW * (img.naturalHeight / img.naturalWidth);
-          ctx.drawImage(img, pos.x - halfW, pos.y - halfH, halfW * 2, halfH * 2);
+          ctx.drawImage(graded, pos.x - halfW, pos.y - halfH, halfW * 2, halfH * 2);
         } else {
           // Spherical planet PNGs have ~6% transparent padding around the globe
           const drawR = r * 1.12;
-          ctx.drawImage(img, pos.x - drawR, pos.y - drawR, drawR * 2, drawR * 2);
+          ctx.drawImage(graded, pos.x - drawR, pos.y - drawR, drawR * 2, drawR * 2);
         }
+      }
+
+      // Luminous golden-amber orbital ring halo around Earth matching reference
+      if (p.key === 'earth') {
+        ctx.save();
+        ctx.shadowColor = 'rgba(251, 146, 60, 0.75)';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.30)';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r * 1.16, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 200, 124, 0.88)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r * 1.16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Arrival shockwave ring
       if (isTarget && flight.arrivalPulse > 0) {
         const pAlpha = (1 - flight.arrivalPulse) * 0.85;
         ctx.strokeStyle = p.key === 'pluto'
-          ? `rgba(251, 191, 36, ${pAlpha})`
-          : `rgba(56, 189, 248, ${pAlpha})`;
+          ? `rgba(96, 168, 255, ${pAlpha})`
+          : `rgba(239, 68, 68, ${pAlpha})`;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, r + 6 + flight.arrivalPulse * 46, 0, Math.PI * 2);
@@ -638,12 +1021,12 @@
         // Compute fire blast intensity: roars up during ignition, full blaze in flight, throttles down on arrival
         let fireIntensity = 0;
         if (flight.cinematic) {
-          if (norm < 0.25) {
-            fireIntensity = 0.45 + (norm / 0.25) * 0.85;
-          } else if (norm < 0.80) {
+          if (norm < 0.19) {
+            fireIntensity = 0.45 + (norm / 0.19) * 0.85;
+          } else if (norm < 0.84) {
             fireIntensity = 1.15;
           } else {
-            fireIntensity = Math.max(0, 1.15 * (1 - (norm - 0.80) / 0.16));
+            fireIntensity = Math.max(0, 1.15 * (1 - (norm - 0.84) / 0.14));
           }
         } else {
           fireIntensity = norm < 0.88 ? 0.95 : Math.max(0, (1 - norm) / 0.12);
@@ -687,7 +1070,7 @@
         }
 
         // Slight vibration during ignition roar at the Sun
-        const vib = (flight.cinematic && norm < 0.26) ? 1.8 : 0;
+        const vib = (flight.cinematic && norm < 0.20) ? 1.8 : 0;
         const rx = pt.x + (Math.random() - 0.5) * vib;
         const ry = pt.y + (Math.random() - 0.5) * vib;
         drawSpaceship(rx, ry, pt.heading, fireIntensity);
@@ -695,21 +1078,21 @@
         // Update cinematic camera targets:
         // Zoom tight into the Sun ignition -> track the rocket mid-flight -> zoom smoothly back out on arrival
         if (flight.cinematic) {
-          if (norm < 0.25) {
+          if (norm < 0.19) {
             cam.targetZoom = 2.45;
             const sun = getSunPos();
             cam.targetX = (sun.x + pt.x) * 0.5 + 36;
             cam.targetY = (sun.y + pt.y) * 0.5 - 24;
-            cam.shake = 2.6 * (norm / 0.25);
-          } else if (norm < 0.80) {
-            const midFrac = (norm - 0.25) / 0.55;
-            cam.targetZoom = 2.45 - midFrac * 0.72; // 2.45x -> 1.73x while tracking flight
+            cam.shake = 2.6 * (norm / 0.19);
+          } else if (norm < 0.85) {
+            const midFrac = (norm - 0.19) / 0.66;
+            cam.targetZoom = 2.45 - midFrac * 0.75; // 2.45x -> 1.70x while tracking flight
             cam.targetX = pt.x;
             cam.targetY = pt.y;
             cam.shake = 1.2 * (1 - midFrac);
           } else {
-            const outFrac = (norm - 0.80) / 0.20;
-            cam.targetZoom = 1.73 - outFrac * 0.73; // smoothly eases back to 1.0x
+            const outFrac = (norm - 0.85) / 0.15;
+            cam.targetZoom = 1.70 - outFrac * 0.70; // smoothly eases back to 1.0x
             cam.targetX = pt.x + (width * 0.5 - pt.x) * easeOutCubic(outFrac);
             cam.targetY = pt.y + (height * 0.5 - pt.y) * easeOutCubic(outFrac);
             cam.shake = 0;
@@ -818,12 +1201,12 @@
       }
 
       if (flight.ignitionPulse > 0) {
-        flight.ignitionPulse += dt * 1.1;
+        flight.ignitionPulse += dt * 0.55;
         if (flight.ignitionPulse >= 1) flight.ignitionPulse = 0;
       }
 
       if (flight.arrivalPulse > 0) {
-        flight.arrivalPulse += dt * 1.2;
+        flight.arrivalPulse += dt * 0.6;
         if (flight.arrivalPulse >= 1) flight.arrivalPulse = 0;
       }
 
@@ -884,7 +1267,11 @@
         if (!rafId) rafId = requestAnimationFrame(frame);
       },
       setTheme(nextTheme) {
-        theme = nextTheme === 'light' ? 'light' : 'dark';
+        const resolved = nextTheme === 'light' ? 'light' : 'dark';
+        if (theme !== resolved) {
+          theme = resolved;
+          rebuildStaticCaches();
+        }
       },
       setAu(au) {
         targetAu = Math.max(0, Number(au) || 0);
@@ -892,7 +1279,7 @@
       getAu() {
         return currentAu;
       },
-      launchToTier(tierKey, durationSec = 2.8, cinematic = true) {
+      launchToTier(tierKey, durationSec = 5.6, cinematic = true) {
         const planet = TIER_TO_PLANET[tierKey];
         if (!planet) {
           flight.active = false;
