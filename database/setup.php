@@ -115,6 +115,17 @@ function writeSeedSql(string $path, array $modes): void
         $lines[] = '';
     }
 
+    $lines[] = sprintf(
+        'INSERT INTO game_modes (id, slug, name, description, topics, icon_key, sort_order) VALUES (%d, %s, %s, %s, %s, %s, 0);',
+        $modeId,
+        sqlString('mixed'),
+        sqlString('Mixed Dive'),
+        sqlString('All five topic banks shuffled into one daily-style dive.'),
+        sqlString('Geography, General Knowledge, Movies, Sports and History'),
+        sqlString('waves')
+    );
+    $lines[] = '';
+
     file_put_contents($path, implode("\n", $lines) . "\n");
 }
 
@@ -206,6 +217,16 @@ $aliasCount = 0;
 
 $pdo->beginTransaction();
 try {
+    $insertMode->execute([
+        ':slug' => 'mixed',
+        ':name' => 'Mixed Dive',
+        ':description' => 'All five topic banks shuffled into one daily-style dive.',
+        ':topics' => 'Geography, General Knowledge, Movies, Sports and History',
+        ':icon_key' => 'waves',
+        ':sort_order' => 0,
+    ]);
+    $modeCount++;
+
     foreach ($modes as $mode) {
         $insertMode->execute([
             ':slug' => $mode['slug'],

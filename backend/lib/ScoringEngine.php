@@ -85,6 +85,29 @@ final class ScoringEngine
     }
 
     /**
+     * Maps a 10-99 base rarity score onto the six Krillion ocean depth tiers.
+     */
+    public static function depthTierFromScore(int $score): string
+    {
+        if ($score >= 85) {
+            return 'outlier';
+        }
+        if ($score >= 70) {
+            return 'deep_cut';
+        }
+        if ($score >= 55) {
+            return 'rare';
+        }
+        if ($score >= 38) {
+            return 'schooler';
+        }
+        if ($score >= 23) {
+            return 'too_clever';
+        }
+        return 'plankton';
+    }
+
+    /**
      * Optimal String Alignment (restricted Damerau-Levenshtein) distance.
      * Counts adjacent transpositions ("ei" <-> "ie") as 1 edit instead of 2.
      */
@@ -236,7 +259,7 @@ final class ScoringEngine
                 'common_halved' => false,
                 'difficulty_multiplier' => $multiplier,
                 'points_awarded' => 0,
-                'rarity_tier' => (string) $match['rarity_tier'],
+                'rarity_tier' => self::depthTierFromScore($baseRarity),
                 'popularity_pct' => (float) $match['popularity_pct'],
                 'rare_examples' => $rareExamples,
             ];
@@ -262,7 +285,7 @@ final class ScoringEngine
             'common_halved' => $commonHalved,
             'difficulty_multiplier' => $multiplier,
             'points_awarded' => $points,
-            'rarity_tier' => (string) $match['rarity_tier'],
+            'rarity_tier' => self::depthTierFromScore($baseRarity),
             'popularity_pct' => (float) $match['popularity_pct'],
             'rare_examples' => $rareExamples,
         ];
@@ -549,7 +572,7 @@ final class ScoringEngine
             $out[] = [
                 'answer' => (string) $row['canonical_answer'],
                 'rarity_score' => (int) $row['rarity_score'],
-                'rarity_tier' => (string) $row['rarity_tier'],
+                'rarity_tier' => self::depthTierFromScore((int) $row['rarity_score']),
             ];
         }
         return $out;

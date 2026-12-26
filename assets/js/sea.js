@@ -110,15 +110,22 @@
           playTone(659.25, 0.2, 'triangle', 0.055, 0.09);
           playTone(783.99, 0.24, 'sine', 0.055, 0.18);
           playTone(1046.5, 0.42, 'sine', 0.06, 0.28);
-        } else if (tier === 'rare') {
+        } else if (tier === 'deep_cut') {
           playTone(493.88, 0.16, 'sine', 0.05, 0);
           playTone(739.99, 0.26, 'sine', 0.05, 0.1);
-          playTone(987.77, 0.34, 'sine', 0.045, 0.2);
-        } else if (tier === 'uncommon') {
+          playTone(987.77, 0.34, 'sine', 0.05, 0.2);
+        } else if (tier === 'rare') {
+          playTone(466.16, 0.16, 'sine', 0.048, 0);
+          playTone(698.46, 0.24, 'sine', 0.048, 0.1);
+          playTone(880, 0.28, 'sine', 0.042, 0.2);
+        } else if (tier === 'schooler') {
           playTone(440, 0.14, 'triangle', 0.045, 0);
           playTone(587.33, 0.22, 'sine', 0.045, 0.09);
+        } else if (tier === 'too_clever') {
+          playTone(392, 0.12, 'triangle', 0.04, 0);
+          playTone(493.88, 0.18, 'sine', 0.038, 0.08);
         } else {
-          playTone(392, 0.14, 'sine', 0.04, 0);
+          playTone(330, 0.14, 'sine', 0.038, 0);
         }
       },
     };
@@ -784,15 +791,17 @@
     function triggerDiveBurst(tier) {
       let rgb = '60, 229, 255';
       if (tier === 'outlier') rgb = '247, 201, 72';
-      else if (tier === 'rare') rgb = '60, 229, 255';
-      else if (tier === 'uncommon') rgb = '96, 165, 250';
-      else if (tier === 'common') rgb = '148, 163, 184';
+      else if (tier === 'deep_cut') rgb = '60, 229, 255';
+      else if (tier === 'rare') rgb = '45, 212, 191';
+      else if (tier === 'schooler') rgb = '96, 165, 250';
+      else if (tier === 'too_clever') rgb = '251, 146, 60';
+      else if (tier === 'plankton') rgb = '148, 163, 184';
       else rgb = '255, 79, 123';
 
       sonarRings.push({ x: W * 0.5, y: H * 0.44, radius: 18, alpha: 0.42, rgb });
 
       if (reducedMotion) return;
-      const count = tier === 'outlier' ? 32 : tier === 'rare' ? 22 : 14;
+      const count = tier === 'outlier' ? 34 : tier === 'deep_cut' ? 26 : tier === 'rare' ? 20 : 14;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
         const speed = 40 + Math.random() * 140;

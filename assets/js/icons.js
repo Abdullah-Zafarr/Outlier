@@ -92,6 +92,19 @@ window.OutlierIcons = (function () {
         <rect x="2" y="12" width="1" height="2" fill="#C49A52"/>
         <rect x="13" y="12" width="1" height="2" fill="#C49A52"/>
       </svg>`,
+    waves: `
+      <svg width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="3" width="3" height="1" fill="#3CE5FF"/>
+        <rect x="5" y="2" width="4" height="1" fill="#67E8F9"/>
+        <rect x="9" y="3" width="5" height="1" fill="#3CE5FF"/>
+        <rect x="1" y="7" width="4" height="1" fill="#4ADE80"/>
+        <rect x="5" y="6" width="4" height="1" fill="#86EFAC"/>
+        <rect x="9" y="7" width="6" height="1" fill="#4ADE80"/>
+        <rect x="2" y="11" width="5" height="1" fill="#FF4F7B"/>
+        <rect x="7" y="10" width="4" height="1" fill="#FF85A6"/>
+        <rect x="11" y="11" width="3" height="1" fill="#FF4F7B"/>
+        <rect x="6" y="13" width="4" height="1" fill="#F7C948"/>
+      </svg>`,
   };
 
   /* Verdict sea creature sprites rendered above the tier headline */
@@ -107,7 +120,7 @@ window.OutlierIcons = (function () {
         <rect x="10" y="10" width="3" height="3" fill="#4E738E"/>
         <rect x="11" y="11" width="1" height="1" fill="#E0F4FF"/>
       </svg>`,
-    common: `
+    plankton: `
       <svg width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="4" y="5" width="2" height="2" fill="#94A3B8"/>
         <rect x="9" y="4" width="3" height="3" fill="#CBD5E1"/>
@@ -117,21 +130,50 @@ window.OutlierIcons = (function () {
         <rect x="3" y="11" width="2" height="2" fill="#64748B"/>
         <rect x="11" y="10" width="1" height="1" fill="#CBD5E1"/>
       </svg>`,
-    uncommon: `
+    too_clever: `
+      <svg width="62" height="56" viewBox="0 0 18 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="4" width="3" height="3" fill="#FB923C"/>
+        <rect x="13" y="4" width="3" height="3" fill="#FB923C"/>
+        <rect x="3" y="3" width="2" height="1" fill="#FDBA74"/>
+        <rect x="13" y="3" width="2" height="1" fill="#FDBA74"/>
+        <rect x="4" y="6" width="10" height="5" fill="#EA580C"/>
+        <rect x="5" y="5" width="8" height="5" fill="#FB923C"/>
+        <rect x="6" y="6" width="2" height="2" fill="#0B172B"/>
+        <rect x="10" y="6" width="2" height="2" fill="#0B172B"/>
+        <rect x="6" y="6" width="1" height="1" fill="#FFFFFF"/>
+        <rect x="10" y="6" width="1" height="1" fill="#FFFFFF"/>
+        <rect x="3" y="10" width="2" height="2" fill="#C2410C"/>
+        <rect x="5" y="11" width="2" height="2" fill="#C2410C"/>
+        <rect x="11" y="11" width="2" height="2" fill="#C2410C"/>
+        <rect x="13" y="10" width="2" height="2" fill="#C2410C"/>
+      </svg>`,
+    schooler: `
       <svg width="64" height="56" viewBox="0 0 18 16" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="5" y="5" width="8" height="6" fill="#22A7E0"/>
-        <rect x="4" y="6" width="10" height="4" fill="#3CE5FF"/>
-        <rect x="3" y="7" width="1" height="2" fill="#3CE5FF"/>
-        <rect x="6" y="4" width="5" height="1" fill="#7CF0FF"/>
-        <rect x="7" y="3" width="3" height="1" fill="#1D7AA8"/>
-        <rect x="6" y="11" width="4" height="1" fill="#1D7AA8"/>
-        <rect x="13" y="5" width="2" height="2" fill="#1D7AA8"/>
-        <rect x="13" y="9" width="2" height="2" fill="#1D7AA8"/>
-        <rect x="15" y="4" width="1" height="8" fill="#3CE5FF"/>
+        <rect x="5" y="5" width="8" height="6" fill="#2563EB"/>
+        <rect x="4" y="6" width="10" height="4" fill="#60A5FA"/>
+        <rect x="3" y="7" width="1" height="2" fill="#60A5FA"/>
+        <rect x="6" y="4" width="5" height="1" fill="#93C5FD"/>
+        <rect x="7" y="3" width="3" height="1" fill="#1D4ED8"/>
+        <rect x="6" y="11" width="4" height="1" fill="#1D4ED8"/>
+        <rect x="13" y="5" width="2" height="2" fill="#1D4ED8"/>
+        <rect x="13" y="9" width="2" height="2" fill="#1D4ED8"/>
+        <rect x="15" y="4" width="1" height="8" fill="#60A5FA"/>
         <rect x="5" y="7" width="2" height="2" fill="#0B172B"/>
         <rect x="5" y="7" width="1" height="1" fill="#FFFFFF"/>
       </svg>`,
     rare: `
+      <svg width="68" height="56" viewBox="0 0 20 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="8" y="3" width="4" height="2" fill="#5EEAD4"/>
+        <rect x="5" y="5" width="10" height="3" fill="#2DD4BF"/>
+        <rect x="2" y="6" width="16" height="2" fill="#14B8A6"/>
+        <rect x="4" y="8" width="12" height="2" fill="#0D9488"/>
+        <rect x="7" y="10" width="6" height="2" fill="#2DD4BF"/>
+        <rect x="9" y="12" width="2" height="3" fill="#5EEAD4"/>
+        <rect x="10" y="14" width="3" height="1" fill="#0D9488"/>
+        <rect x="7" y="5" width="1" height="1" fill="#0B172B"/>
+        <rect x="12" y="5" width="1" height="1" fill="#0B172B"/>
+      </svg>`,
+    deep_cut: `
       <svg width="56" height="60" viewBox="0 0 16 17" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="4" y="2" width="8" height="2" fill="#A5F3FC"/>
         <rect x="3" y="4" width="10" height="4" fill="#3CE5FF"/>

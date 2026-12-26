@@ -10,13 +10,18 @@
   const METERS_PER_POINT = 10;
 
   const TIER_INFO = {
-    common: { label: 'PLANKTON', note: 'Still splashing near the surface.', creature: 'common' },
-    uncommon: { label: 'SCHOOLER', note: 'A less travelled frequency.', creature: 'uncommon' },
-    rare: { label: 'DEEP CUT', note: 'Past the sunlight. Strong dive.', creature: 'rare' },
+    plankton: { label: 'PLANKTON', note: 'Still splashing near the surface.', creature: 'plankton' },
+    too_clever: { label: 'TOO CLEVER', note: 'A clever pick, but still in the shallows.', creature: 'too_clever' },
+    schooler: { label: 'SCHOOLER', note: 'Comfortably mid-water.', creature: 'schooler' },
+    rare: { label: 'RARE', note: 'Past the crowd. Solid depth.', creature: 'rare' },
+    deep_cut: { label: 'DEEP CUT', note: 'Few divers ever reach these depths.', creature: 'deep_cut' },
     outlier: { label: 'OUTLIER', note: 'Trench dweller. Rare signal locked.', creature: 'outlier' },
   };
 
+  const VALID_TIERS = ['plankton', 'too_clever', 'schooler', 'rare', 'deep_cut', 'outlier'];
+
   const MODE_ACCENTS = {
+    mixed: 'green',
     geography: 'cyan',
     'general-knowledge': 'green',
     movies: 'coral',
@@ -25,8 +30,11 @@
   };
 
   const HERO_SAMPLES = [
-    { answer: 'France', pts: 15, tier: 'common', pct: '78.4%' },
-    { answer: 'Croatia', pts: 58, tier: 'uncommon', pct: '14.8%' },
+    { answer: 'France', pts: 15, tier: 'plankton', pct: '78.4%' },
+    { answer: 'Switzerland', pts: 31, tier: 'too_clever', pct: '46.5%' },
+    { answer: 'Iceland', pts: 49, tier: 'schooler', pct: '21.8%' },
+    { answer: 'Croatia', pts: 58, tier: 'rare', pct: '14.8%' },
+    { answer: 'Luxembourg', pts: 78, tier: 'deep_cut', pct: '4.6%' },
     { answer: 'Liechtenstein', pts: 96, tier: 'outlier', pct: '0.6%' },
   ];
 
@@ -46,7 +54,7 @@
     selectedModeSlug: 'geography',
     selectedDifficulty: 'medium',
     showSignalGuide: false,
-    heroSampleIdx: 2,
+    heroSampleIdx: 5,
     activeGame: null,
     authTab: 'login',
     leaderboardMode: 'all',
@@ -129,7 +137,7 @@
 
   function renderMeterTicks(score, tier) {
     const filled = Math.max(0, Math.min(10, Math.round((Number(score) || 0) / 10)));
-    const safeTier = ['common', 'uncommon', 'rare', 'outlier'].includes(tier) ? tier : 'common';
+    const safeTier = VALID_TIERS.includes(tier) ? tier : 'plankton';
     let out = '';
     for (let i = 1; i <= 10; i++) {
       out += `<span class="meter-tick ${i <= filled ? `is-filled tier-${safeTier}` : ''}"></span>`;
@@ -436,7 +444,10 @@
 
     const selectedMode = state.modes.find((m) => m.slug === state.selectedModeSlug) || state.modes[0];
     const sample = HERO_SAMPLES[state.heroSampleIdx];
-    const totalPrompts = state.modes.reduce((s, m) => s + (m.question_count || 0), 0) || 40;
+    const totalPrompts = state.modes
+      .filter((m) => m.slug !== 'mixed')
+      .reduce((s, m) => s + (m.question_count || 0), 0) || 40;
+    const themedModeCount = state.modes.filter((m) => m.slug !== 'mixed').length || 5;
 
     // Preview depth gently when the signal guide is open, otherwise float at surface (0m).
     Sea.setDepth(state.showSignalGuide ? toMeters(sample.pts) : 0);
@@ -450,16 +461,20 @@
     const guideHtml = state.showSignalGuide
       ? `
         <div class="disclosure-panel">
-          <p class="disclosure-copy">Each valid answer sinks you deeper: <strong>1 point = 10 meters</strong>. Try comparing three answers for “Name a country in Europe”:</p>
+          <p class="disclosure-copy">Six depth tiers from surface to trench (<strong>1 point = 10 meters</strong>). Preview answers for “Name a country in Europe”:</p>
           <div class="sample-row">
             ${HERO_SAMPLES.map((item, idx) => `
               <button type="button" class="sample-btn ${idx === state.heroSampleIdx ? 'is-active' : ''}" data-sample-idx="${idx}">
-                ${escapeHtml(item.answer)}
+                <span class="sample-ans">${escapeHtml(item.answer)}</span>
+                <span class="sample-tier-mini tier-text-${item.tier}">${TIER_INFO[item.tier].label}</span>
               </button>
             `).join('')}
           </div>
           <div class="sample-readout">
-            <span>${escapeHtml(sample.answer)} · ${escapeHtml(sample.pct)} pick rate · <strong>${TIER_INFO[sample.tier].label}</strong></span>
+            <span class="sample-readout-left">
+              <span class="sample-creature-mini">${Icons.creature(TIER_INFO[sample.tier].creature)}</span>
+              <span>${escapeHtml(sample.answer)} · ${escapeHtml(sample.pct)} pick rate · <strong class="tier-text-${sample.tier}">${TIER_INFO[sample.tier].label}</strong></span>
+            </span>
             <span class="sample-depth">${toMeters(sample.pts)}m · +${sample.pts} pts</span>
           </div>
         </div>
@@ -504,7 +519,7 @@
           </div>
 
           <p class="surface-caption">
-            OUTLIER · ${state.modes.length || 5} MODES · ${totalPrompts} PROMPTS · FIND A VALID ANSWER THAT STANDS OUT.
+            OUTLIER · ${themedModeCount} THEMES + MIXED DIVE · ${totalPrompts} PROMPTS · 6 DEPTH TIERS.
           </p>
         </div>
       </section>
@@ -553,7 +568,26 @@
       </button>
     `).join('');
 
-    const cards = state.modes.map((m) => {
+    const mixedMode = state.modes.find((m) => m.slug === 'mixed');
+    const themedModes = state.modes.filter((m) => m.slug !== 'mixed');
+
+    const featuredHtml = mixedMode
+      ? `
+        <button type="button" class="pack-card pack-card--featured ${mixedMode.slug === state.selectedModeSlug ? 'is-selected' : ''}" data-accent="green" data-pick-mode="mixed">
+          <span class="pack-emblem">${Icons.emblem(mixedMode.icon_key)}</span>
+          <span class="pack-featured-copy">
+            <span class="pack-name">${escapeHtml(mixedMode.name)} <span class="pack-featured-badge">DAILY STYLE</span></span>
+            <span class="pack-desc">${escapeHtml(mixedMode.description)}</span>
+          </span>
+          <span class="pack-featured-meta">
+            <span>${mixedMode.best_score !== null ? `BEST ${toMeters(mixedMode.best_score)}m` : `${mixedMode.question_count} PROMPTS`}</span>
+            <strong>${mixedMode.slug === state.selectedModeSlug ? 'SELECTED →' : 'LAUNCH →'}</strong>
+          </span>
+        </button>
+      `
+      : '';
+
+    const cards = themedModes.map((m) => {
       const accent = MODE_ACCENTS[m.slug] || 'cyan';
       const selected = m.slug === state.selectedModeSlug;
       const metaRight = m.best_score !== null ? `BEST ${toMeters(m.best_score)}m` : `${m.question_count} PROMPTS`;
@@ -575,13 +609,14 @@
         <div class="panel-head-centered">
           <div class="krill-logo krill-logo--compact">OUTLIER</div>
           <h1 class="panel-title">Pick your frequency</h1>
-          <p class="panel-lead">Five independent MySQL question banks. Click any mode to select difficulty and launch a five-signal dive.</p>
+          <p class="panel-lead">Shuffle all 40 prompts in Mixed Dive, or pick one themed topic bank below.</p>
         </div>
 
         <div class="difficulty-strip" role="group" aria-label="Difficulty">
           ${diffPills}
         </div>
 
+        ${featuredHtml}
         <div class="pack-grid">${cards}</div>
       </section>
     `;
@@ -653,7 +688,7 @@
       let cls = 'sig-sq';
       const past = g.history[i - 1];
       if (past) {
-        cls += past.status === 'valid' ? ` is-${past.rarity_tier || 'common'}` : ' is-miss';
+        cls += past.status === 'valid' ? ` is-${past.rarity_tier || 'plankton'}` : ' is-miss';
       } else if (i === q.number) {
         cls += ' is-current';
       }
@@ -671,9 +706,9 @@
       `;
     } else {
       const isValid = v.status === 'valid';
-      const tier = isValid ? (v.rarity_tier || 'common') : 'miss';
+      const tier = isValid ? (v.rarity_tier || 'plankton') : 'miss';
       const tierMeta = isValid
-        ? (TIER_INFO[tier] || TIER_INFO.common)
+        ? (TIER_INFO[tier] || TIER_INFO.plankton)
         : {
             label: v.status === 'duplicate' ? 'DUPLICATE' : v.status === 'timeout' ? 'MISS' : 'MISS',
             note: v.status === 'duplicate'
@@ -880,7 +915,7 @@
       state.activeGame.verdict = res;
       state.activeGame.history.push({ status: res.status, rarity_tier: res.rarity_tier });
 
-      const tierKey = res.status === 'valid' ? (res.rarity_tier || 'common') : 'miss';
+      const tierKey = res.status === 'valid' ? (res.rarity_tier || 'plankton') : 'miss';
       const deltaMeters = toMeters(res.points_awarded);
       Sea.setDepth(toMeters(res.total_score));
       Sea.triggerDiveBurst(tierKey);
@@ -957,7 +992,7 @@
 
       const rows = data.breakdown.map((row) => {
         const isValid = row.status === 'valid';
-        const tier = isValid ? (row.rarity_tier || 'common') : 'miss';
+        const tier = isValid ? (row.rarity_tier || 'plankton') : 'miss';
         const tagLabel = isValid
           ? (TIER_INFO[tier]?.label || 'VALID')
           : row.status.toUpperCase();

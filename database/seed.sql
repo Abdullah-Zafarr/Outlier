@@ -2451,3 +2451,5 @@ INSERT INTO answer_aliases (accepted_answer_id, normalized_alias) VALUES (1595, 
 INSERT INTO accepted_answers (id, question_id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct) VALUES (1596, 40, 'Yaa Asantewaa', 'yaa asantewaa', 94, 'outlier', 0.80);
 INSERT INTO accepted_answers (id, question_id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct) VALUES (1597, 40, 'Queen Seondeok', 'queen seondeok', 93, 'outlier', 0.90);
 
+INSERT INTO game_modes (id, slug, name, description, topics, icon_key, sort_order) VALUES (6, 'mixed', 'Mixed Dive', 'All five topic banks shuffled into one daily-style dive.', 'Geography, General Knowledge, Movies, Sports and History', 'waves', 0);
+

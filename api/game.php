@@ -130,7 +130,9 @@ try {
                     'base_rarity_score' => (int) $row['base_rarity_score'],
                     'difficulty_multiplier' => (float) $row['difficulty_multiplier'],
                     'points_awarded' => (int) $row['points_awarded'],
-                    'rarity_tier' => $row['rarity_tier'] !== null ? (string) $row['rarity_tier'] : null,
+                    'rarity_tier' => $row['status'] === 'valid'
+                        ? ScoringEngine::depthTierFromScore((int) $row['base_rarity_score'])
+                        : null,
                     'popularity_pct' => $row['popularity_pct'] !== null ? (float) $row['popularity_pct'] : null,
                     'time_taken_ms' => (int) $row['time_taken_ms'],
                     'rarest_examples' => $rarest,
@@ -201,11 +203,16 @@ try {
         }
 
         $totalQuestions = ScoringEngine::QUESTIONS_PER_ROUND;
-        $qStmt = $pdo->prepare(
-            'SELECT id FROM questions WHERE mode_id = :mid ORDER BY RAND() LIMIT ' . $totalQuestions
-        );
-        $qStmt->execute([':mid' => (int) $mode['id']]);
-        $questionIds = array_map('intval', $qStmt->fetchAll(PDO::FETCH_COLUMN));
+        if ($mode['slug'] === 'mixed') {
+            $qStmt = $pdo->query('SELECT id FROM questions ORDER BY RAND() LIMIT ' . $totalQuestions);
+            $questionIds = array_map('intval', $qStmt->fetchAll(PDO::FETCH_COLUMN));
+        } else {
+            $qStmt = $pdo->prepare(
+                'SELECT id FROM questions WHERE mode_id = :mid ORDER BY RAND() LIMIT ' . $totalQuestions
+            );
+            $qStmt->execute([':mid' => (int) $mode['id']]);
+            $questionIds = array_map('intval', $qStmt->fetchAll(PDO::FETCH_COLUMN));
+        }
 
         if (count($questionIds) < $totalQuestions) {
             jsonResponse(['error' => 'This mode does not have enough questions seeded yet.'], 500);

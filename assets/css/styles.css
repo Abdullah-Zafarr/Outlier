@@ -557,15 +557,43 @@ body.is-deep .krill-logo--compact {
 }
 
 .sample-btn {
-  padding: 8px;
+  padding: 8px 6px;
   background: rgba(16, 30, 54, 0.9);
   border: 1px solid var(--line-dim);
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   transition: border-color 150ms var(--ease), color 150ms var(--ease), background-color 150ms var(--ease);
 }
+
+.sample-tier-mini {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.sample-readout-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sample-creature-mini svg {
+  width: 30px;
+  height: 30px;
+}
+
+.tier-text-plankton { color: #CBD5E1; }
+.tier-text-too_clever { color: var(--orange); }
+.tier-text-schooler { color: #60A5FA; }
+.tier-text-rare { color: #2DD4BF; }
+.tier-text-deep_cut { color: var(--cyan); }
+.tier-text-outlier { color: var(--gold); }
 
 .sample-btn:hover {
   color: var(--ink);
@@ -857,6 +885,87 @@ body.is-deep .krill-logo--compact {
   color: var(--cyan);
 }
 
+.pack-card.pack-card--featured {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: 20px;
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  border-top-width: 1px;
+  border-left: 4px solid var(--green);
+  background: rgba(10, 28, 42, 0.94);
+}
+
+.pack-card--featured .pack-emblem {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+.pack-featured-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pack-card--featured .pack-name {
+  margin-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pack-card--featured .pack-desc {
+  margin-bottom: 0;
+}
+
+.pack-featured-badge {
+  padding: 2px 7px;
+  background: var(--green);
+  color: #06141B;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.pack-featured-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-featured-meta strong {
+  color: var(--green);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .pack-card--featured {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .pack-featured-meta {
+    align-items: flex-start;
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-dim);
+  }
+}
+
 /* Colored-top-border Mode Cards (matches Krillion /en/packs) */
 .pack-grid {
   display: grid;
@@ -1026,9 +1135,11 @@ body.is-deep .krill-logo--compact {
 }
 
 .sig-sq.is-outlier { background: var(--gold); }
-.sig-sq.is-rare { background: var(--cyan); }
-.sig-sq.is-uncommon { background: #60A5FA; }
-.sig-sq.is-common { background: #94A3B8; }
+.sig-sq.is-deep_cut { background: var(--cyan); }
+.sig-sq.is-rare { background: #2DD4BF; }
+.sig-sq.is-schooler { background: #60A5FA; }
+.sig-sq.is-too_clever { background: var(--orange); }
+.sig-sq.is-plankton { background: #94A3B8; }
 .sig-sq.is-miss { background: #475569; }
 
 .signal-counter {
@@ -1114,17 +1225,27 @@ body.is-deep .krill-logo--compact {
   text-shadow: 0 0 22px rgba(247, 201, 72, 0.55);
 }
 
-.verdict-tier-title.tier-rare {
+.verdict-tier-title.tier-deep_cut {
   color: var(--cyan);
   text-shadow: 0 0 22px rgba(60, 229, 255, 0.55);
 }
 
-.verdict-tier-title.tier-uncommon {
-  color: #60E4FF;
-  text-shadow: 0 0 20px rgba(60, 229, 255, 0.45);
+.verdict-tier-title.tier-rare {
+  color: #2DD4BF;
+  text-shadow: 0 0 20px rgba(45, 212, 191, 0.48);
 }
 
-.verdict-tier-title.tier-common {
+.verdict-tier-title.tier-schooler {
+  color: #60A5FA;
+  text-shadow: 0 0 18px rgba(96, 165, 250, 0.42);
+}
+
+.verdict-tier-title.tier-too_clever {
+  color: var(--orange);
+  text-shadow: 0 0 16px rgba(251, 146, 60, 0.4);
+}
+
+.verdict-tier-title.tier-plankton {
   color: #CBD5E1;
 }
 
@@ -1168,9 +1289,11 @@ body.is-deep .krill-logo--compact {
   background: rgba(148, 194, 224, 0.16);
 }
 
-.meter-tick.is-filled.tier-common { background: #94A3B8; }
-.meter-tick.is-filled.tier-uncommon { background: #3CE5FF; }
+.meter-tick.is-filled.tier-plankton { background: #94A3B8; }
+.meter-tick.is-filled.tier-too_clever { background: var(--orange); }
+.meter-tick.is-filled.tier-schooler { background: #60A5FA; }
 .meter-tick.is-filled.tier-rare { background: #2DD4BF; }
+.meter-tick.is-filled.tier-deep_cut { background: var(--cyan); }
 .meter-tick.is-filled.tier-outlier { background: var(--gold); }
 
 .rare-chips {
@@ -1572,9 +1695,11 @@ body.is-deep .krill-logo--compact {
 }
 
 .tier-tag.tier-outlier { background: var(--gold); color: #081628; }
-.tier-tag.tier-rare { background: rgba(60, 229, 255, 0.2); color: var(--cyan); border: 1px solid var(--cyan); }
-.tier-tag.tier-uncommon { background: rgba(96, 165, 250, 0.2); color: #93C5FD; border: 1px solid #60A5FA; }
-.tier-tag.tier-common { background: rgba(148, 163, 184, 0.2); color: #CBD5E1; border: 1px solid #94A3B8; }
+.tier-tag.tier-deep_cut { background: rgba(60, 229, 255, 0.2); color: var(--cyan); border: 1px solid var(--cyan); }
+.tier-tag.tier-rare { background: rgba(45, 212, 191, 0.2); color: #5EEAD4; border: 1px solid #2DD4BF; }
+.tier-tag.tier-schooler { background: rgba(96, 165, 250, 0.2); color: #93C5FD; border: 1px solid #60A5FA; }
+.tier-tag.tier-too_clever { background: rgba(251, 146, 60, 0.2); color: #FDBA74; border: 1px solid var(--orange); }
+.tier-tag.tier-plankton { background: rgba(148, 163, 184, 0.2); color: #CBD5E1; border: 1px solid #94A3B8; }
 .tier-tag.tier-miss { background: rgba(255, 79, 123, 0.16); color: #FFA3BA; border: 1px solid var(--coral); }
 
 .breakdown-pts {
