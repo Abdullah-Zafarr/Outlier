@@ -5,13 +5,25 @@ require_once __DIR__ . '/Normalizer.php';
 
 /**
  * Validates open-ended player answers against MySQL accepted answers and aliases,
- * applies difficulty-based typo tolerance and scoring multipliers, and returns
- * rarity feedback without exposing the full answer list before submission.
+ * performs Damerau-Levenshtein + phonetic + space-collapsed spell correction across
+ * difficulties, and exposes anti-spoiler spelling suggestions.
  */
 final class ScoringEngine
 {
     public const QUESTIONS_PER_ROUND = 5;
     public const NETWORK_GRACE_MS = 1500;
+
+    /** Generic trailing words excluded from single-word final-token surname matching. */
+    private const GENERIC_TRAILING_TOKENS = [
+        'river', 'city', 'empire', 'island', 'islands', 'tower', 'kingdom', 'republic',
+        'united', 'state', 'states', 'great', 'north', 'south', 'east', 'west', 'sea',
+        'ocean', 'war', 'king', 'queen', 'new', 'part', 'fc', 'ac', 'gp', 'ii', 'iii',
+        'iv', 'jr', 'sr', 'club', 'team', 'park', 'lake', 'mount', 'street', 'square',
+        'palace', 'temple', 'castle', 'bridge', 'wall', 'gate', 'land', 'movie', 'film',
+        'story', 'man', 'men', 'boy', 'girl', 'room', 'life', 'dead', 'dark', 'moon',
+        'sun', 'star', 'gland', 'bone', 'body', 'china', 'india', 'greece', 'rome',
+        'egypt', 'world', 'dollar', 'pound', 'franc', 'peso', 'dinar', 'rupee',
+    ];
 
     /** @var array<string, array<string, int|float|bool|string>> */
     public const DIFFICULTIES = [
@@ -22,10 +34,8 @@ final class ScoringEngine
             'multiplier' => 1.0,
             'show_hint' => true,
             'typo_tolerance' => true,
-            'typo_one_min_len' => 5,
-            'typo_two_min_len' => 9,
             'common_penalty' => 1.0,
-            'description' => '25s timer, category hint, generous typo forgiveness, 1.0x points.',
+            'description' => '25s timer, category hint, smart spell-check, 1.0x points.',
         ],
         'medium' => [
             'key' => 'medium',
@@ -34,10 +44,8 @@ final class ScoringEngine
             'multiplier' => 1.25,
             'show_hint' => false,
             'typo_tolerance' => true,
-            'typo_one_min_len' => 6,
-            'typo_two_min_len' => 10,
             'common_penalty' => 1.0,
-            'description' => '18s timer, no hints, light typo forgiveness, 1.25x points.',
+            'description' => '18s timer, no hints, smart spell-check, 1.25x points.',
         ],
         'hard' => [
             'key' => 'hard',
@@ -45,11 +53,9 @@ final class ScoringEngine
             'time_limit_sec' => 12,
             'multiplier' => 1.5,
             'show_hint' => false,
-            'typo_tolerance' => false,
-            'typo_one_min_len' => 999,
-            'typo_two_min_len' => 999,
+            'typo_tolerance' => true,
             'common_penalty' => 0.5,
-            'description' => '12s timer, exact or alias match only, common answers halved, 1.5x points.',
+            'description' => '12s timer, common answers halved, smart spell-check, 1.5x points.',
         ],
     ];
 
@@ -76,6 +82,55 @@ final class ScoringEngine
             ];
         }
         return $list;
+    }
+
+    /**
+     * Optimal String Alignment (restricted Damerau-Levenshtein) distance.
+     * Counts adjacent transpositions ("ei" <-> "ie") as 1 edit instead of 2.
+     */
+    public static function damerauLevenshtein(string $a, string $b): int
+    {
+        $lenA = strlen($a);
+        $lenB = strlen($b);
+
+        if ($a === $b) {
+            return 0;
+        }
+        if ($lenA === 0) {
+            return $lenB;
+        }
+        if ($lenB === 0) {
+            return $lenA;
+        }
+
+        $d = [];
+        for ($i = 0; $i <= $lenA; $i++) {
+            $d[$i][0] = $i;
+        }
+        for ($j = 0; $j <= $lenB; $j++) {
+            $d[0][$j] = $j;
+        }
+
+        for ($i = 1; $i <= $lenA; $i++) {
+            for ($j = 1; $j <= $lenB; $j++) {
+                $cost = ($a[$i - 1] === $b[$j - 1]) ? 0 : 1;
+                $best = min(
+                    $d[$i - 1][$j] + 1,          // deletion
+                    $d[$i][$j - 1] + 1,          // insertion
+                    $d[$i - 1][$j - 1] + $cost   // substitution
+                );
+                if (
+                    $i > 1 && $j > 1
+                    && $a[$i - 1] === $b[$j - 2]
+                    && $a[$i - 2] === $b[$j - 1]
+                ) {
+                    $best = min($best, $d[$i - 2][$j - 2] + 1); // transposition
+                }
+                $d[$i][$j] = $best;
+            }
+        }
+
+        return $d[$lenA][$lenB];
     }
 
     /**
@@ -137,17 +192,13 @@ final class ScoringEngine
             }
         }
 
-        // Step 3: bounded Levenshtein typo tolerance on Easy and Medium only.
+        // Step 3: Damerau-Levenshtein + phonetic + space-collapsed + surname spell correction.
         if ($match === null && (bool) $rules['typo_tolerance']) {
-            $match = self::findFuzzyMatch(
-                $pdo,
-                $questionId,
-                $normalizedInput,
-                (int) $rules['typo_one_min_len'],
-                (int) $rules['typo_two_min_len']
-            );
-            if ($match !== null) {
-                $matchType = 'typo';
+            $spellMatches = self::findSpellMatches($pdo, $questionId, $normalizedInput, 1, false);
+            if (!empty($spellMatches)) {
+                $best = $spellMatches[0];
+                $match = $best['row'];
+                $matchType = $best['exact_collapsed'] ? 'alias' : 'typo';
             }
         }
 
@@ -218,21 +269,46 @@ final class ScoringEngine
     }
 
     /**
-     * Finds the closest accepted answer or alias within bounded edit distance.
+     * Returns anti-spoiler spelling suggestions (canonical answer names only; no rarity data).
+     *
+     * @return array<int, string>
      */
-    private static function findFuzzyMatch(
+    public static function suggestAnswers(PDO $pdo, int $questionId, string $rawQuery, int $limit = 2): array
+    {
+        $normalized = Normalizer::normalize($rawQuery);
+        if (strlen($normalized) < 4) {
+            return [];
+        }
+
+        $matches = self::findSpellMatches($pdo, $questionId, $normalized, max(1, min(4, $limit)), true);
+        $out = [];
+        foreach ($matches as $item) {
+            $out[] = (string) $item['row']['canonical_answer'];
+        }
+        return $out;
+    }
+
+    /**
+     * Finds ranked spelling matches for a normalized query on one question.
+     *
+     * @return array<int, array{row: array, rank: int, dist: int, similarity: float, exact_collapsed: bool}>
+     */
+    public static function findSpellMatches(
         PDO $pdo,
         int $questionId,
         string $normalizedInput,
-        int $oneEditMinLen,
-        int $twoEditMinLen
-    ): ?array {
+        int $limit = 3,
+        bool $allowPrefix = false
+    ): array {
         $inputLen = strlen($normalizedInput);
-        if ($inputLen < $oneEditMinLen || $inputLen > 120) {
-            return null;
+        if ($inputLen < 4 || $inputLen > 120) {
+            return [];
         }
 
-        $maxDist = $inputLen >= $twoEditMinLen ? 2 : 1;
+        $inputNoSpaces = str_replace(' ', '', $normalizedInput);
+        $inputHasSpace = str_contains($normalizedInput, ' ');
+        $inputMeta = metaphone($inputNoSpaces);
+        $inputSorted = self::sortedChars($inputNoSpaces);
 
         $stmt = $pdo->prepare(
             'SELECT aa.id, aa.canonical_answer, aa.normalized_answer, aa.rarity_score, aa.rarity_tier, aa.popularity_pct,
@@ -244,41 +320,205 @@ final class ScoringEngine
         $stmt->execute([':qid' => $questionId]);
         $rows = $stmt->fetchAll();
 
-        $bestRow = null;
-        $bestDist = $maxDist + 1;
-        $bestRarity = -1;
+        $bestById = [];
 
         foreach ($rows as $row) {
+            $id = (int) $row['id'];
             $candidates = [(string) $row['normalized_answer']];
             if (!empty($row['normalized_alias'])) {
                 $candidates[] = (string) $row['normalized_alias'];
             }
 
-            foreach ($candidates as $candidate) {
-                $candLen = strlen($candidate);
-                // Guard against fuzzy matching very short strings (e.g., element symbols).
-                if ($candLen < $oneEditMinLen) {
-                    continue;
-                }
-                if (abs($candLen - $inputLen) > $maxDist) {
-                    continue;
-                }
-
-                $dist = levenshtein($normalizedInput, $candidate);
-                $candMaxDist = min($maxDist, $candLen >= $twoEditMinLen ? 2 : 1);
-
-                if ($dist > 0 && $dist <= $candMaxDist) {
-                    $rarity = (int) $row['rarity_score'];
-                    if ($dist < $bestDist || ($dist === $bestDist && $rarity > $bestRarity)) {
-                        $bestDist = $dist;
-                        $bestRarity = $rarity;
-                        $bestRow = $row;
+            // Add safe trailing surname token for multi-word answers when input is a single word >= 5 chars.
+            if (!$inputHasSpace && $inputLen >= 5) {
+                $normCanon = (string) $row['normalized_answer'];
+                if (str_contains($normCanon, ' ')) {
+                    $parts = explode(' ', $normCanon);
+                    $last = end($parts);
+                    if (
+                        is_string($last)
+                        && strlen($last) >= 5
+                        && !in_array($last, self::GENERIC_TRAILING_TOKENS, true)
+                    ) {
+                        $candidates[] = $last;
                     }
+                }
+            }
+
+            $seenCand = [];
+            foreach ($candidates as $candidate) {
+                if ($candidate === '' || isset($seenCand[$candidate])) {
+                    continue;
+                }
+                $seenCand[$candidate] = true;
+
+                $candNoSpaces = str_replace(' ', '', $candidate);
+                $scored = self::scoreCandidate(
+                    $normalizedInput,
+                    $inputNoSpaces,
+                    $inputMeta,
+                    $inputSorted,
+                    $candidate,
+                    $candNoSpaces,
+                    $allowPrefix
+                );
+
+                if ($scored === null) {
+                    continue;
+                }
+
+                $entry = [
+                    'row' => $row,
+                    'rank' => $scored['rank'],
+                    'dist' => $scored['dist'],
+                    'similarity' => $scored['similarity'],
+                    'exact_collapsed' => $scored['exact_collapsed'],
+                ];
+
+                if (!isset($bestById[$id]) || self::isBetterMatch($entry, $bestById[$id])) {
+                    $bestById[$id] = $entry;
                 }
             }
         }
 
-        return $bestRow;
+        $results = array_values($bestById);
+        usort($results, static function (array $a, array $b): int {
+            if ($a['rank'] !== $b['rank']) {
+                return $a['rank'] <=> $b['rank'];
+            }
+            if ($a['dist'] !== $b['dist']) {
+                return $a['dist'] <=> $b['dist'];
+            }
+            if (abs($a['similarity'] - $b['similarity']) > 0.0001) {
+                return $b['similarity'] <=> $a['similarity'];
+            }
+            return ((int) $b['row']['rarity_score']) <=> ((int) $a['row']['rarity_score']);
+        });
+
+        return array_slice($results, 0, max(1, $limit));
+    }
+
+    /**
+     * @return array{rank: int, dist: int, similarity: float, exact_collapsed: bool}|null
+     */
+    private static function scoreCandidate(
+        string $input,
+        string $inputNoSpaces,
+        string $inputMeta,
+        string $inputSorted,
+        string $cand,
+        string $candNoSpaces,
+        bool $allowPrefix
+    ): ?array {
+        $inLen = strlen($inputNoSpaces);
+        $candLen = strlen($candNoSpaces);
+        if ($inLen < 4 || $candLen < 4) {
+            return null;
+        }
+
+        // Exact or space-collapsed exact match ("kualalumpur" -> "kuala lumpur").
+        if ($input === $cand || $inputNoSpaces === $candNoSpaces) {
+            return ['rank' => 0, 'dist' => 0, 'similarity' => 1.0, 'exact_collapsed' => true];
+        }
+
+        // Prefix completion ONLY for live suggestions with >= 58% typed coverage (anti-spoiler).
+        if ($allowPrefix && $inLen >= 4 && str_starts_with($candNoSpaces, $inputNoSpaces)) {
+            $coverage = $inLen / $candLen;
+            if ($coverage >= 0.58) {
+                return [
+                    'rank' => 1,
+                    'dist' => $candLen - $inLen,
+                    'similarity' => $coverage,
+                    'exact_collapsed' => false,
+                ];
+            }
+        }
+
+        // Strict 4-char rule: allow pure adjacent transposition only ("peur" -> "peru", blocks "iran" -> "iraq").
+        if ($inLen === 4) {
+            if ($candLen !== 4) {
+                return null;
+            }
+            if ($inputSorted !== self::sortedChars($candNoSpaces)) {
+                return null;
+            }
+            $dist = self::damerauLevenshtein($inputNoSpaces, $candNoSpaces);
+            if ($dist === 1) {
+                return ['rank' => 2, 'dist' => 1, 'similarity' => 0.75, 'exact_collapsed' => false];
+            }
+            return null;
+        }
+
+        // 5+ char proportional Damerau-Levenshtein + phonetic boost.
+        $maxLen = max($inLen, $candLen);
+        $lenDiff = abs($inLen - $candLen);
+
+        if ($maxLen <= 6) {
+            $baseMaxDist = 1;
+            $phoneticMaxDist = 2;
+            $minSim = 0.72;
+        } elseif ($maxLen <= 10) {
+            $baseMaxDist = 2;
+            $phoneticMaxDist = 3;
+            $minSim = 0.72;
+        } else {
+            $baseMaxDist = 3;
+            $phoneticMaxDist = 4;
+            $minSim = 0.74;
+        }
+
+        if ($lenDiff > $phoneticMaxDist) {
+            return null;
+        }
+
+        $dist = self::damerauLevenshtein($inputNoSpaces, $candNoSpaces);
+        $similarity = 1.0 - ($dist / $maxLen);
+
+        if ($dist <= $baseMaxDist && $similarity >= $minSim) {
+            return ['rank' => 2, 'dist' => $dist, 'similarity' => $similarity, 'exact_collapsed' => false];
+        }
+
+        // Exact same letters reordered (e.g. "ghandi" -> "gandhi") within +1 edit.
+        if (
+            $inLen >= 6
+            && $candLen === $inLen
+            && $dist <= $phoneticMaxDist
+            && $inputSorted === self::sortedChars($candNoSpaces)
+            && $similarity >= 0.65
+        ) {
+            return ['rank' => 2, 'dist' => $dist, 'similarity' => $similarity, 'exact_collapsed' => false];
+        }
+
+        // Phonetic match allows +1 edit when starting letter matches and metaphone aligns.
+        if (
+            $dist <= $phoneticMaxDist
+            && $inputNoSpaces[0] === $candNoSpaces[0]
+            && $inputMeta !== ''
+            && $inputMeta === metaphone($candNoSpaces)
+            && $similarity >= 0.65
+        ) {
+            return ['rank' => 3, 'dist' => $dist, 'similarity' => $similarity, 'exact_collapsed' => false];
+        }
+
+        return null;
+    }
+
+    private static function sortedChars(string $s): string
+    {
+        $chars = str_split($s);
+        sort($chars);
+        return implode('', $chars);
+    }
+
+    private static function isBetterMatch(array $candidate, array $current): bool
+    {
+        if ($candidate['rank'] !== $current['rank']) {
+            return $candidate['rank'] < $current['rank'];
+        }
+        if ($candidate['dist'] !== $current['dist']) {
+            return $candidate['dist'] < $current['dist'];
+        }
+        return $candidate['similarity'] > $current['similarity'];
     }
 
     /**

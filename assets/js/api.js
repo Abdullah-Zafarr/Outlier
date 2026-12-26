@@ -80,6 +80,16 @@ window.OutlierAPI = (function () {
         }),
       });
     },
+    suggestAnswers(sessionToken, query) {
+      return request('api/game.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'suggest',
+          session_token: sessionToken,
+          query,
+        }),
+      });
+    },
     nextQuestion(sessionToken) {
       return request('api/game.php', {
         method: 'POST',

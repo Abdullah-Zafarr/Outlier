@@ -1199,12 +1199,97 @@ body.is-deep .krill-logo--compact {
 
 /* Bottom Transmission Dock (Sonar Ring + Cyan Input + Coral Send) */
 .dive-dock {
+  position: relative;
   width: min(720px, 100%);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
+}
+
+/* Anti-spoiler Live Spelling Autocomplete Chips */
+.suggest-bar {
+  position: absolute;
+  left: 70px;
+  right: 96px;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  z-index: 20;
+}
+
+.suggest-bar[hidden] {
+  display: none;
+}
+
+.suggest-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  background: rgba(8, 18, 34, 0.96);
+  border: 1px solid rgba(60, 229, 255, 0.55);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(2, 8, 18, 0.55);
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.suggest-chip:hover,
+.suggest-chip.is-primary {
+  border-color: var(--cyan);
+  background: rgba(18, 40, 68, 0.97);
+}
+
+.suggest-chip:hover {
+  color: var(--cyan);
+}
+
+.suggest-kbd {
+  padding: 1px 5px;
+  background: rgba(60, 229, 255, 0.16);
+  border: 1px solid rgba(60, 229, 255, 0.45);
+  color: var(--cyan);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.autocorrect-notice {
+  padding: 7px 12px;
+  background: rgba(8, 22, 42, 0.97);
+  border: 1px solid var(--gold);
+  color: var(--ink);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 18px rgba(2, 8, 18, 0.55);
+}
+
+.autocorrect-notice strong {
+  color: var(--gold);
+}
+
+.transmission-input.is-corrected {
+  border-color: var(--gold);
+  box-shadow: 0 0 22px rgba(247, 201, 72, 0.32);
+}
+
+@media (max-width: 600px) {
+  .suggest-bar {
+    position: static;
+    width: 100%;
+    left: auto;
+    right: auto;
+    bottom: auto;
+  }
 }
 
 .transmission-form {

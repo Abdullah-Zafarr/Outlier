@@ -439,6 +439,32 @@ try {
         }
     }
 
+    if ($action === 'suggest') {
+        $token = trim((string) ($body['session_token'] ?? ''));
+        $query = mb_substr(trim((string) ($body['query'] ?? '')), 0, 120, 'UTF-8');
+
+        if ($token === '' || mb_strlen($query, 'UTF-8') < 4) {
+            jsonResponse(['suggestions' => []]);
+        }
+
+        $stmt = $pdo->prepare('SELECT * FROM game_sessions WHERE session_token = :token LIMIT 1');
+        $stmt->execute([':token' => $token]);
+        $session = $stmt->fetch();
+
+        if (!$session || !authorizeSessionAccess($session, $player) || $session['status'] !== 'in_progress') {
+            jsonResponse(['suggestions' => []]);
+        }
+
+        $questionOrder = json_decode((string) $session['question_order_json'], true);
+        $currentIndex = (int) $session['current_index'];
+        if (!is_array($questionOrder) || !isset($questionOrder[$currentIndex])) {
+            jsonResponse(['suggestions' => []]);
+        }
+
+        $suggestions = ScoringEngine::suggestAnswers($pdo, (int) $questionOrder[$currentIndex], $query, 2);
+        jsonResponse(['suggestions' => $suggestions]);
+    }
+
     if ($action === 'next') {
         $token = trim((string) ($body['session_token'] ?? ''));
         if ($token === '') {
