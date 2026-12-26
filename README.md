@@ -27,15 +27,3 @@ Instead of picking the most obvious answer from a multiple-choice list, players 
 | Frontend | HTML5, CSS3, JavaScript | UI structure, responsive styling, timers, and interactive gameplay |
 | Backend | PHP | Answer validation, rarity scoring, and player account handling |
 | Database | MySQL | Questions, accepted answers, rarity values, and player records |
-
-## Team
-
-Department of Computer Science — NASTP Institute of Information Technology  
-**Subject:** Web Technologies (Semester III, Fall 2025–2029)  
-**Submitted To:** Sir Daniyal Baig
-
-- Abdullah Zafar (014)
-- Abdullah Iftikhar (012)
-- Ahmad Hassan (030)
-- Soban Ejaz (008)
-- Sania Siddique (036)
