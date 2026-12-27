@@ -1,25 +1,31 @@
-# Outlier: A Multi-Mode Trivia Game
+# Outlier: A Multi-Mode Solar Rarity Trivia Game
 
-Outlier is a single-player web trivia game that rewards rare correct answers over obvious ones. Players pick a mode and difficulty, type open-ended answers before the countdown ends, and receive points calculated on the server from each answer's rarity score.
+Outlier is a single-player web trivia game that rewards rare correct answers over obvious ones. Every prompt launches your spacecraft from **the Sun** — common answers stop at **Mercury**, mid-range picks reach **Earth**, rare answers fly past **Jupiter** and **Saturn**, and true Outliers reach **Pluto**.
 
 Built for Web Technologies (Semester III), Department of Computer Science, NASTP Institute of Information Technology.
 
 ## Features
 
-- Five game modes with independent question banks (40 questions total): Geography, General Knowledge, Movies, Sports, and History.
-- Three difficulty levels:
-  - **Easy:** 25s timer, category hint, generous typo forgiveness, `1.0x` multiplier.
-  - **Medium:** 18s timer, no hints, light typo forgiveness, `1.25x` multiplier.
-  - **Hard:** 12s timer, exact or alias match only, common answers halved, `1.5x` multiplier.
-- Server-side validation and scoring in PHP (`PDO` + MySQL/MariaDB). Accepted answers never leave the database before submission.
-- Guest play without registration, plus optional player accounts with saved statistics, round history, and a mode-filtered leaderboard.
-- Responsive retro pixel-CRT deep-sea diving interface for desktop and mobile with animated ocean layers, bobbing/submerging pixel research boat (`1 point = 10 meters`), glowing bow searchlight, depth zone transitions, Web Audio sonar chimes, and keyboard navigation (`Enter` submits answers and advances; `Escape` closes dialogs).
+- **Six game modes (40 prompts total):** Mixed Dive (all topics shuffled) plus Geography, General Knowledge, Movies, Sports, and History.
+- **Three difficulty levels:**
+  - **Easy:** 25s timer, category hint, smart spell-check, `1.0x` multiplier.
+  - **Medium:** 18s timer, no hints, smart spell-check, `1.25x` multiplier.
+  - **Hard:** 12s timer, common answers halved, smart spell-check, `1.5x` multiplier.
+- **Keep-trying gameplay & Enter-only autocorrect:** Invalid or duplicate answers let you keep guessing until the countdown expires, with zero-spoiler spell correction on Enter.
+- **Hybrid Groq AI Rarity Judge + Self-Learning MySQL Cache:**
+  - Seeded and cached answers are validated instantly in MySQL (~5ms).
+  - Plausible unseen answers are evaluated server-side via the **Groq API** (`openai/gpt-oss-20b`), calibrated against existing MySQL rarity anchors (`10–99` scale), displayed with an **`AI VERIFIED`** badge and 1-line explanation, and automatically cached into MySQL (`source = 'ai'`) for future players.
+  - Gracefully falls back to MySQL-only mode if no API key is configured or offline.
+- **Six planetary rarity tiers (`10 pts = 1.0 AU`):**
+  - **Mercury** (`10–29`) · **Venus** (`30–44`) · **Earth** (`45–54`) · **Jupiter** (`55–69`) · **Saturn** (`70–84`) · **Pluto · Outlier** (`85–99`)
+- **Astronomical Solar System UI:** Dark obsidian & Light theme toggle, photorealistic NASA-style planet sprites, zoomed-in Sun-to-planet rocket launch animation with fiery thruster blast, Web Audio space synth, right-edge `AU` distance ruler, guest play, and optional player accounts with saved mission logs and leaderboards.
 
 ## Technology Stack
 
-- **Frontend:** HTML5, CSS3, vanilla JavaScript (ES6)
-- **Backend:** PHP 8.2+ (`pdo_mysql`, `mbstring`, `json`, `session`)
+- **Frontend:** HTML5, CSS3 (Dark + Light themes), vanilla JavaScript (ES6 Canvas + Web Audio)
+- **Backend:** PHP 8.2+ (`pdo_mysql`, `mbstring`, `json`, `session`, `curl`)
 - **Database:** MySQL / MariaDB (`utf8mb4_unicode_ci`)
+- **AI Integration:** Groq Chat Completions API (plain PHP `cURL`, strict JSON mode)
 
 ## Quick Start (PowerShell + XAMPP)
 
@@ -29,9 +35,13 @@ Built for Web Technologies (Semester III), Department of Computer Science, NASTP
    .\start.ps1
    ```
 
-   The script starts XAMPP MySQL if stopped, creates and seeds `outlier_db` if empty, and launches PHP's built-in server at `http://127.0.0.1:8080`.
+   The script starts XAMPP MySQL if stopped, creates/migrates and seeds `outlier_db` if empty, and launches PHP's built-in server at `http://127.0.0.1:8080`.
 
-2. Open `http://127.0.0.1:8080` in a browser.
+2. *(Optional)* Enable the **Groq AI Rarity Judge**:
+   - Get a free API key from https://console.groq.com/keys
+   - Copy `config/ai.local.example.php` to `config/ai.local.php` (gitignored) and paste your key, **or** set the `OUTLIER_GROQ_API_KEY` environment variable.
+
+3. Open `http://127.0.0.1:8080` in a browser.
 
 ## Manual XAMPP / Apache Setup
 
@@ -42,13 +52,15 @@ Built for Web Technologies (Semester III), Department of Computer Science, NASTP
 
 ## Environment Variables (Optional)
 
-Override database defaults in `config/database.php` with:
+Override defaults in `config/database.php` and `config/ai.php` with:
 
 - `OUTLIER_DB_HOST` (default `127.0.0.1`)
 - `OUTLIER_DB_PORT` (default `3306`)
 - `OUTLIER_DB_NAME` (default `outlier_db`)
 - `OUTLIER_DB_USER` (default `root`)
 - `OUTLIER_DB_PASS` (default empty string)
+- `OUTLIER_GROQ_API_KEY` (optional — enables AI rarity evaluation for unseen answers)
+- `OUTLIER_GROQ_MODEL` (default `openai/gpt-oss-20b`)
 
 ## Reseeding the Question Bank
 
@@ -60,33 +72,37 @@ Override database defaults in `config/database.php` with:
 
 ```text
 outlier/
-├── index.html                  # Single-page shell and auth dialog
-├── start.ps1                   # Local MySQL + PHP launcher
+├── index.html                        # Single-page shell, navbar, Solar Ruler, auth dialog
+├── start.ps1                         # Local MySQL + PHP launcher
 ├── config/
-│   └── database.php            # PDO MySQL connection helper
+│   ├── database.php                  # PDO MySQL connection helper
+│   ├── ai.php                        # Groq AI config loader (env + local gitignored file)
+│   └── ai.local.example.php          # Template for local Groq API key
 ├── database/
-│   ├── schema.sql              # Database schema (MariaDB 10.4+ / MySQL 8+)
-│   ├── seed_data.php           # 5 modes, 40 questions, rarity scores, aliases
-│   ├── seed.sql                # Generated phpMyAdmin-ready SQL seed
-│   └── setup.php               # Idempotent CLI schema + seed runner
+│   ├── schema.sql                    # Database schema (MariaDB 10.4+ / MySQL 8+)
+│   ├── seed_data.php                 # 5 modes + Mixed Dive, 40 questions, rarity scores, aliases
+│   ├── seed.sql                      # Generated phpMyAdmin-ready SQL seed
+│   └── setup.php                     # Idempotent CLI schema, migration, and seed runner
 ├── backend/lib/
-│   ├── Normalizer.php          # Accent, punctuation, and article normalizer
-│   └── ScoringEngine.php       # Exact, alias, fuzzy matching, rarity scoring
+│   ├── Normalizer.php                # Accent, punctuation, and article normalizer
+│   ├── AiRarityEvaluator.php         # Groq AI hybrid rarity judge + gibberish pre-filter
+│   └── ScoringEngine.php             # Exact, alias, fuzzy matching, AI fallback + MySQL cache
 ├── api/
-│   ├── bootstrap.php           # Session setup and JSON helpers
-│   ├── auth.php                # Register, login, logout, session check
-│   ├── modes.php               # Modes, question counts, difficulty rules
-│   ├── game.php                # Start, answer, next question, round summary
-│   └── profile.php             # Saved player profile and leaderboard
+│   ├── bootstrap.php                 # Session setup and JSON helpers
+│   ├── auth.php                      # Register, login, logout, session check
+│   ├── modes.php                     # Modes, question counts, difficulty rules
+│   ├── game.php                      # Start, answer (with retry), suggest, next, summary
+│   └── profile.php                   # Saved player profile and leaderboard
 └── assets/
-    ├── css/styles.css          # Krillion-style deep-sea CRT theme and pixel UI
+    ├── img/                          # Transparent NASA-style planet & spacecraft PNG sprites
+    ├── css/styles.css                # Obsidian Dark + Daylight Light astronomical theme
     └── js/
-        ├── icons.js            # Pixel SVG emblems, creatures, companion, and UI icons
-        ├── sea.js              # Canvas ocean depth camera, boat dive physics, sonar audio
-        ├── api.js              # Fetch wrappers for PHP endpoints
-        └── app.js              # Views, timer, routing, keyboard handlers
+        ├── icons.js                  # Sleek SVG UI icons, mode emblems, planet badges
+        ├── space.js                  # Solar System canvas, rocket launch camera, Web Audio synth
+        ├── api.js                    # Fetch wrappers for PHP endpoints
+        └── app.js                    # Views, timer, theme toggle, routing, keyboard handlers
 ```
 
 ## Out of Scope (v1)
 
-Per the project proposal, live multiplayer, real-time rarity updates from player submissions, native mobile apps, and user-submitted questions are outside the first release.
+Per the project proposal, live multiplayer, native mobile apps, and user-submitted questions are outside the first release.

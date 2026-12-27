@@ -5,7 +5,21 @@ require_once __DIR__ . '/../config/database.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+        || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+
+    $useDbSessions = getenv('VERCEL') === '1'
+        || getenv('OUTLIER_DB_SESSIONS') === '1';
+
+    if ($useDbSessions) {
+        try {
+            require_once __DIR__ . '/../backend/lib/DbSessionHandler.php';
+            $handler = new DbSessionHandler(getDbConnection(true));
+            session_set_save_handler($handler, true);
+        } catch (Throwable $e) {
+            error_log('[Outlier Session] Falling back to default session handler: ' . $e->getMessage());
+        }
+    }
 
     session_set_cookie_params([
         'lifetime' => 60 * 60 * 24 * 7,

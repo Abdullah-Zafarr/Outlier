@@ -124,3 +124,11 @@ CREATE TABLE IF NOT EXISTS session_answers (
     FOREIGN KEY (matched_answer_id) REFERENCES accepted_answers (id)
     ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS php_sessions (
+  id VARCHAR(128) NOT NULL,
+  data MEDIUMTEXT NOT NULL,
+  updated_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_php_sessions_updated (updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
