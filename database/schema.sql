@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS accepted_answers (
   rarity_score TINYINT UNSIGNED NOT NULL,
   rarity_tier ENUM('common', 'uncommon', 'rare', 'outlier') NOT NULL,
   popularity_pct DECIMAL(5,2) NOT NULL,
+  source ENUM('seed', 'ai') NOT NULL DEFAULT 'seed',
+  ai_reason VARCHAR(220) NULL DEFAULT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_q_norm (question_id, normalized_answer),
   KEY idx_answers_question_rarity (question_id, rarity_score),

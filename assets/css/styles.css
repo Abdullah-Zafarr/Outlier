@@ -1351,6 +1351,36 @@ svg {
   color: var(--ink-dim);
 }
 
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.ai-badge--sm {
+  margin-left: 0;
+  font-size: 9px;
+  padding: 1px 6px;
+}
+
+.verdict-ai-reason {
+  margin-top: 2px;
+  max-width: 40ch;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
 .verdict-meter {
   margin-top: 4px;
   display: inline-flex;

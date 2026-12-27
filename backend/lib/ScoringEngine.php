@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Normalizer.php';
+require_once __DIR__ . '/AiRarityEvaluator.php';
 
 /**
  * Validates open-ended player answers against MySQL accepted answers and aliases,
@@ -82,6 +83,109 @@ final class ScoringEngine
             ];
         }
         return $list;
+    }
+
+    private static function dbRarityTierFromScore(int $score): string
+    {
+        if ($score >= 85) {
+            return 'outlier';
+        }
+        if ($score >= 65) {
+            return 'rare';
+        }
+        if ($score >= 38) {
+            return 'uncommon';
+        }
+        return 'common';
+    }
+
+    /**
+     * Caches a Groq AI-verified answer into MySQL accepted_answers (self-learning cache)
+     * so future players get instant ~5ms MySQL matching with zero repeat API calls.
+     */
+    private static function cacheAiAnswer(
+        PDO $pdo,
+        int $questionId,
+        string $normalizedInput,
+        array $aiResult
+    ): ?array {
+        $canonical = (string) $aiResult['canonical_answer'];
+        $normCanonical = Normalizer::normalize($canonical);
+        if ($normCanonical === '') {
+            $normCanonical = $normalizedInput;
+        }
+        if ($normCanonical === '') {
+            return null;
+        }
+
+        // Check if canonical answer already exists in MySQL (e.g., player gave an unseeded alias/synonym).
+        $existStmt = $pdo->prepare(
+            'SELECT id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct, source, ai_reason
+             FROM accepted_answers
+             WHERE question_id = :qid AND normalized_answer = :norm
+             LIMIT 1'
+        );
+        $existStmt->execute([':qid' => $questionId, ':norm' => $normCanonical]);
+        $existing = $existStmt->fetch() ?: null;
+
+        if ($existing !== null) {
+            $answerId = (int) $existing['id'];
+            if ($normalizedInput !== '' && $normalizedInput !== $normCanonical) {
+                $alCheck = $pdo->prepare(
+                    'SELECT id FROM answer_aliases WHERE accepted_answer_id = :aid AND normalized_alias = :norm LIMIT 1'
+                );
+                $alCheck->execute([':aid' => $answerId, ':norm' => $normalizedInput]);
+                if (!$alCheck->fetch()) {
+                    $alIns = $pdo->prepare(
+                        'INSERT INTO answer_aliases (accepted_answer_id, normalized_alias) VALUES (:aid, :norm)'
+                    );
+                    $alIns->execute([':aid' => $answerId, ':norm' => $normalizedInput]);
+                }
+            }
+            return $existing;
+        }
+
+        $rarityScore = max(10, min(99, (int) $aiResult['rarity_score']));
+        $popularityPct = max(0.1, min(95.0, (float) $aiResult['popularity_pct']));
+        $dbTier = self::dbRarityTierFromScore($rarityScore);
+        $reason = (string) ($aiResult['reason'] ?? '');
+
+        $ins = $pdo->prepare(
+            "INSERT INTO accepted_answers (
+                question_id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct, source, ai_reason
+             ) VALUES (
+                :qid, :canon, :norm, :score, :tier, :pop, 'ai', :reason
+             )"
+        );
+        $ins->execute([
+            ':qid' => $questionId,
+            ':canon' => $canonical,
+            ':norm' => $normCanonical,
+            ':score' => $rarityScore,
+            ':tier' => $dbTier,
+            ':pop' => $popularityPct,
+            ':reason' => $reason !== '' ? $reason : null,
+        ]);
+
+        $newId = (int) $pdo->lastInsertId();
+
+        if ($normalizedInput !== '' && $normalizedInput !== $normCanonical) {
+            $alIns = $pdo->prepare(
+                'INSERT INTO answer_aliases (accepted_answer_id, normalized_alias) VALUES (:aid, :norm)'
+            );
+            $alIns->execute([':aid' => $newId, ':norm' => $normalizedInput]);
+        }
+
+        return [
+            'id' => $newId,
+            'canonical_answer' => $canonical,
+            'normalized_answer' => $normCanonical,
+            'rarity_score' => $rarityScore,
+            'rarity_tier' => $dbTier,
+            'popularity_pct' => $popularityPct,
+            'source' => 'ai',
+            'ai_reason' => $reason !== '' ? $reason : null,
+        ];
     }
 
     /**
@@ -190,7 +294,7 @@ final class ScoringEngine
 
         // Step 1: exact normalized canonical match.
         $exactStmt = $pdo->prepare(
-            'SELECT id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct
+            'SELECT id, canonical_answer, normalized_answer, rarity_score, rarity_tier, popularity_pct, source, ai_reason
              FROM accepted_answers
              WHERE question_id = :qid AND normalized_answer = :norm
              LIMIT 1'
@@ -202,7 +306,7 @@ final class ScoringEngine
         // Step 2: exact normalized alias match.
         if ($match === null) {
             $aliasStmt = $pdo->prepare(
-                'SELECT aa.id, aa.canonical_answer, aa.normalized_answer, aa.rarity_score, aa.rarity_tier, aa.popularity_pct
+                'SELECT aa.id, aa.canonical_answer, aa.normalized_answer, aa.rarity_score, aa.rarity_tier, aa.popularity_pct, aa.source, aa.ai_reason
                  FROM answer_aliases al
                  INNER JOIN accepted_answers aa ON aa.id = al.accepted_answer_id
                  WHERE aa.question_id = :qid AND al.normalized_alias = :norm
@@ -225,6 +329,18 @@ final class ScoringEngine
             }
         }
 
+        // Step 4: Hybrid Groq AI Rarity Judge for unseen plausible answers (+ self-learning MySQL cache).
+        if ($match === null && AiRarityEvaluator::isConfigured()) {
+            $aiResult = AiRarityEvaluator::evaluate($pdo, $questionId, $rawAnswer);
+            if ($aiResult !== null && $aiResult['is_valid'] === true) {
+                $cached = self::cacheAiAnswer($pdo, $questionId, $normalizedInput, $aiResult);
+                if ($cached !== null) {
+                    $match = $cached;
+                    $matchType = 'ai';
+                }
+            }
+        }
+
         if ($match === null) {
             return [
                 'status' => 'invalid',
@@ -238,6 +354,8 @@ final class ScoringEngine
                 'points_awarded' => 0,
                 'rarity_tier' => null,
                 'popularity_pct' => null,
+                'ai_evaluated' => false,
+                'ai_reason' => null,
                 'rare_examples' => self::fetchRareExamples($pdo, $questionId, null, 3),
             ];
         }
@@ -246,6 +364,10 @@ final class ScoringEngine
         $baseRarity = (int) $match['rarity_score'];
         $multiplier = (float) $rules['multiplier'];
         $rareExamples = self::fetchRareExamples($pdo, $questionId, $answerId, 3);
+        $isAiEvaluated = ($matchType === 'ai') || (($match['source'] ?? 'seed') === 'ai');
+        $aiReason = isset($match['ai_reason']) && trim((string) $match['ai_reason']) !== ''
+            ? (string) $match['ai_reason']
+            : null;
 
         // Duplicate check across the current round.
         if (in_array($answerId, $usedAnswerIds, true)) {
@@ -261,6 +383,8 @@ final class ScoringEngine
                 'points_awarded' => 0,
                 'rarity_tier' => self::depthTierFromScore($baseRarity),
                 'popularity_pct' => (float) $match['popularity_pct'],
+                'ai_evaluated' => $isAiEvaluated,
+                'ai_reason' => $aiReason,
                 'rare_examples' => $rareExamples,
             ];
         }
@@ -287,6 +411,8 @@ final class ScoringEngine
             'points_awarded' => $points,
             'rarity_tier' => self::depthTierFromScore($baseRarity),
             'popularity_pct' => (float) $match['popularity_pct'],
+            'ai_evaluated' => $isAiEvaluated,
+            'ai_reason' => $aiReason,
             'rare_examples' => $rareExamples,
         ];
     }
@@ -335,7 +461,7 @@ final class ScoringEngine
 
         $stmt = $pdo->prepare(
             'SELECT aa.id, aa.canonical_answer, aa.normalized_answer, aa.rarity_score, aa.rarity_tier, aa.popularity_pct,
-                    al.normalized_alias
+                    aa.source, aa.ai_reason, al.normalized_alias
              FROM accepted_answers aa
              LEFT JOIN answer_aliases al ON al.accepted_answer_id = aa.id
              WHERE aa.question_id = :qid'

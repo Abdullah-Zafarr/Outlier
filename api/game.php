@@ -103,7 +103,7 @@ try {
             }
 
             $ansStmt = $pdo->prepare(
-                'SELECT sa.*, q.prompt, aa.canonical_answer, aa.rarity_tier, aa.popularity_pct
+                'SELECT sa.*, q.prompt, aa.canonical_answer, aa.rarity_tier, aa.popularity_pct, aa.source, aa.ai_reason
                  FROM session_answers sa
                  INNER JOIN questions q ON q.id = sa.question_id
                  LEFT JOIN accepted_answers aa ON aa.id = sa.matched_answer_id
@@ -134,6 +134,8 @@ try {
                         ? ScoringEngine::depthTierFromScore((int) $row['base_rarity_score'])
                         : null,
                     'popularity_pct' => $row['popularity_pct'] !== null ? (float) $row['popularity_pct'] : null,
+                    'ai_evaluated' => ($row['source'] ?? 'seed') === 'ai',
+                    'ai_reason' => $row['ai_reason'] !== null && trim((string) $row['ai_reason']) !== '' ? (string) $row['ai_reason'] : null,
                     'time_taken_ms' => (int) $row['time_taken_ms'],
                     'rarest_examples' => $rarest,
                 ];
@@ -267,6 +269,7 @@ try {
             'total_questions' => $totalQuestions,
             'current_index' => 0,
             'total_score' => 0,
+            'ai_enabled' => AiRarityEvaluator::isConfigured(),
             'question' => $firstQuestion,
         ], 201);
     }
@@ -447,6 +450,8 @@ try {
                 'points_awarded' => (int) $evaluation['points_awarded'],
                 'rarity_tier' => $evaluation['rarity_tier'],
                 'popularity_pct' => $evaluation['popularity_pct'],
+                'ai_evaluated' => (bool) ($evaluation['ai_evaluated'] ?? false),
+                'ai_reason' => $evaluation['ai_reason'] ?? null,
                 'time_taken_ms' => $cappedElapsedMs,
                 'rare_examples' => $evaluation['rare_examples'],
                 'total_score' => $newScore,

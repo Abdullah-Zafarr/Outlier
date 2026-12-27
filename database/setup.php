@@ -171,6 +171,16 @@ if ($resetAll) {
 executeSchemaSql($serverPdo, __DIR__ . '/schema.sql');
 $pdo = getDbConnection(true);
 
+// Idempotent migration for existing databases: add AI cache columns if missing.
+$colCheck = $pdo->query("SHOW COLUMNS FROM accepted_answers LIKE 'source'")->fetch();
+if (!$colCheck) {
+    $pdo->exec("ALTER TABLE accepted_answers ADD COLUMN source ENUM('seed', 'ai') NOT NULL DEFAULT 'seed' AFTER popularity_pct");
+}
+$reasonCheck = $pdo->query("SHOW COLUMNS FROM accepted_answers LIKE 'ai_reason'")->fetch();
+if (!$reasonCheck) {
+    $pdo->exec("ALTER TABLE accepted_answers ADD COLUMN ai_reason VARCHAR(220) NULL DEFAULT NULL AFTER source");
+}
+
 $existingModes = (int) $pdo->query('SELECT COUNT(*) FROM game_modes')->fetchColumn();
 
 if ($existingModes > 0 && !$reseed && !$resetAll) {

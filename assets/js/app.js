@@ -676,6 +676,12 @@
       if (isValid && v.typo_corrected) flags.push('Typo forgiven');
       if (isValid && v.common_halved) flags.push('Halved on hard');
       const flagNote = flags.join(', ');
+      const aiBadgeHtml = (isValid && v.ai_evaluated)
+        ? `<span class="ai-badge" title="Verified and scored by Groq AI">AI VERIFIED</span>`
+        : '';
+      const aiReasonHtml = (isValid && v.ai_evaluated && v.ai_reason)
+        ? `<p class="verdict-ai-reason">${escapeHtml(v.ai_reason)}</p>`
+        : '';
 
       centerHtml = `
         <div class="verdict-card" role="status">
@@ -683,11 +689,12 @@
             <span class="verdict-planet" aria-hidden="true">${Icons.planet(tierMeta.planet, 36)}</span>
             <div class="verdict-tier-title tier-${tier}">${tierMeta.label}</div>
           </div>
-          <div class="verdict-quote">${answerText}</div>
+          <div class="verdict-quote">${answerText}${aiBadgeHtml}</div>
           <div class="verdict-meta">
             <span class="verdict-pts">${isValid ? `+${v.points_awarded}` : '0'} PTS</span>
             ${metaNote ? `<span class="verdict-sep" aria-hidden="true"></span><span class="verdict-stat">${metaNote}</span>` : ''}
           </div>
+          ${aiReasonHtml}
           ${flagNote ? `<div class="verdict-flag">${flagNote}</div>` : ''}
         </div>
       `;
@@ -1016,6 +1023,7 @@
                 <div class="breakdown-ans">
                   <span>${ansText}</span>
                   <span class="tier-tag tier-${tier}">${tagLabel}</span>
+                  ${isValid && row.ai_evaluated ? `<span class="ai-badge ai-badge--sm" title="${escapeHtml(row.ai_reason || 'Verified by Groq AI')}">AI</span>` : ''}
                 </div>
                 ${isValid ? renderMeterTicks(row.base_rarity_score, tier) : `<span class="breakdown-rarest">${formatSeconds(row.time_taken_ms)}</span>`}
               </div>

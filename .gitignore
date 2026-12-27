@@ -2,6 +2,7 @@
 .env
 .env.local
 config/db.local.php
+config/ai.local.php
 
 # PHP / Composer
 /vendor/
