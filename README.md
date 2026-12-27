@@ -4,12 +4,6 @@ Outlier is a single-player web trivia game that rewards rare correct answers ove
 
 Built for Web Technologies (Semester III), Department of Computer Science, NASTP Institute of Information Technology.
 
-## Screenshots
-
-![Outlier Landing Interface](assets/screenshots/interface.jpg)
-
-![Outlier Mission Summary](assets/screenshots/result.jpg)
-
 ## Features
 
 - **Six game modes (60 prompts total):** Mixed Dive (all topics shuffled) plus Geography, General Knowledge, Movies, Sports, and History (12 prompts each, including 20 clever prompts documented in `docs/CLEVER_QUESTIONS.md`).
