@@ -74,7 +74,7 @@ window.OutlierIcons = (function () {
     planet(key, size = 64) {
       if (VALID_PLANETS.includes(key)) {
         const w = key === 'saturn' ? Math.round(size * 1.65) : size;
-        return `<img class="planet-sprite-badge" src="assets/img/${key}.webp" width="${w}" height="${size}" alt="" aria-hidden="true">`;
+        return `<img class="planet-sprite-badge" src="assets/img/${key}.webp?v=3" width="${w}" height="${size}" alt="" aria-hidden="true">`;
       }
       return `
         <svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
