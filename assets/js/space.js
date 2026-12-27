@@ -7,8 +7,8 @@
     { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.20,  yFrac: 0.86,  radius: 20 },
     { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.24,  yFrac: 0.62,  radius: 30 },
     { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.24,  yFrac: 0.34,  radius: 34 },
-    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.48,  yFrac: 0.72,  radius: 56 },
-    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.74,  yFrac: 0.58,  radius: 48, isWide: true },
+    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.50,  yFrac: 0.84,  radius: 50 },
+    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.79,  yFrac: 0.58,  radius: 48, isWide: true },
     { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.86,  yFrac: 0.24,  radius: 28 },
   ];
 
@@ -170,9 +170,9 @@
       img.onerror = () => {
         if (fellBack) return;
         fellBack = true;
-        img.src = `assets/img/${name}.png`;
+        img.src = `assets/img/${name}.png?v=3`;
       };
-      img.src = `assets/img/${name}.webp`;
+      img.src = `assets/img/${name}.webp?v=3`;
       map[name] = img;
     });
     return map;
@@ -189,6 +189,7 @@
     let lastTime = 0;
     let elapsed = 0;
     let theme = 'dark';
+    let landingMode = false;
     let stars = [];
     let particles = [];
     let sprites = null;
@@ -252,14 +253,23 @@
 
     function getPlanetPos(planet) {
       const sun = getSunPos();
-      const minY = Math.max(134, 88 + planet.radius * getScale() * 1.15);
+      const scale = getScale();
+      const minY = Math.max(134, 88 + planet.radius * scale * 1.15);
       const baseX = width * planet.xFrac;
       const baseY = Math.max(minY, height * planet.yFrac);
-      const dist = Math.hypot(baseX - sun.x, baseY - sun.y);
+      const baseDist = Math.hypot(baseX - sun.x, baseY - sun.y);
       const baseAng = Math.atan2(baseY - sun.y, baseX - sun.x);
-      // Gentle slow orbital breathing
-      const drift = Math.sin(elapsed * 0.10 + planet.xFrac * 10) * 0.005;
+
+      // Keplerian-inspired orbital glide + visible floating bob (matching Sun/rocket idle cadence)
+      const phase = planet.xFrac * 11.3 + planet.yFrac * 7.1;
+      const speed = 0.58 / Math.pow(planet.au + 0.5, 0.20);
+      const angAmp = 0.055 / Math.sqrt(planet.au + 0.45);
+      const drift = Math.sin(elapsed * speed + phase) * angAmp;
+      const bobSpeed = 1.25 + (planet.xFrac * 0.45);
+      const radialBob = Math.sin(elapsed * bobSpeed + phase * 1.7) * (5.5 * scale);
+      const dist = baseDist + radialBob;
       const ang = baseAng + drift;
+
       return {
         x: sun.x + Math.cos(ang) * dist,
         y: Math.max(minY, sun.y + Math.sin(ang) * dist),
@@ -733,21 +743,6 @@
           gctx.fillStyle = sh;
           gctx.fillRect(0, 0, w, h);
         }
-      } else if (key === 'saturn') {
-        if (!light) {
-          // Restrict sphere terminator shadow tightly to central globe axis so rings stay unclipped
-          gctx.save();
-          gctx.beginPath();
-          gctx.ellipse(cx, cy, w * 0.185, h * 0.355, -0.28, 0, Math.PI * 2);
-          gctx.clip();
-          const sh = gctx.createRadialGradient(cx - w * 0.08, cy - h * 0.04, w * 0.05, cx + w * 0.08, cy + h * 0.06, w * 0.25);
-          sh.addColorStop(0.0, 'rgba(255, 236, 196, 0.10)');
-          sh.addColorStop(0.50, 'rgba(0, 0, 0, 0)');
-          sh.addColorStop(1.0, 'rgba(4, 3, 6, 0.62)');
-          gctx.fillStyle = sh;
-          gctx.fillRect(0, 0, w, h);
-          gctx.restore();
-        }
       } else if (key === 'pluto') {
         // Keep authentic icy pale silver-white New Horizons Pluto (not blue Neptune)
         if (!light) {
@@ -874,41 +869,97 @@
       const isTarget = p.key === (flight.targetKey || flight.landedKey);
       const r = p.radius * getScale();
       const img = sprites ? sprites[p.key] : null;
+      const phase = p.xFrac * 9.7 + p.yFrac * 5.3;
+      const breathe = 1 + Math.sin(elapsed * 1.45 + phase) * 0.09;
+      const spritePulse = 1 + Math.sin(elapsed * 1.45 + phase) * 0.024;
+      const tilt = Math.sin(elapsed * (p.isWide ? 0.85 : 1.05) + phase) * (p.isWide ? 0.075 : 0.11);
 
       ctx.save();
 
-      // Subtle atmospheric / target halo
-      if (isTarget || p.key === 'pluto' || p.key === 'earth' || p.key === 'venus') {
-        const haloR = r * (isTarget ? 2.45 : 1.72);
-        const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.70, pos.x, pos.y, haloR);
-        const col = isTarget
-          ? '239, 68, 68'
-          : p.key === 'pluto'
-            ? '226, 232, 240'
-            : p.key === 'venus'
-              ? '234, 88, 12'
-              : '125, 211, 252';
-        halo.addColorStop(0, `rgba(${col}, ${isTarget ? 0.34 : 0.16})`);
-        halo.addColorStop(1, `rgba(${col}, 0)`);
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
-        ctx.fill();
+      // Breathing atmospheric / target halo
+      const hasStrongHalo = isTarget || p.key === 'pluto' || p.key === 'earth' || p.key === 'venus';
+      const haloR = r * (isTarget ? 2.45 : hasStrongHalo ? 1.78 : 1.48) * breathe;
+      const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.68, pos.x, pos.y, haloR);
+      const col = isTarget
+        ? '239, 68, 68'
+        : p.key === 'pluto'
+          ? '226, 232, 240'
+          : p.key === 'venus'
+            ? '234, 88, 12'
+            : p.key === 'jupiter'
+              ? '251, 191, 36'
+              : p.key === 'saturn'
+                ? '253, 224, 71'
+                : p.key === 'mercury'
+                  ? '148, 163, 184'
+                  : '125, 211, 252';
+      const baseAlpha = isTarget ? 0.34 : hasStrongHalo ? 0.17 : 0.09;
+      const alphaPulse = 0.85 + 0.15 * Math.sin(elapsed * 1.4 + phase);
+      halo.addColorStop(0, `rgba(${col}, ${(baseAlpha * alphaPulse).toFixed(3)})`);
+      halo.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const moons = p.key === 'earth'
+        ? [{ dist: 1.50, speed: 0.95, size: 3.2, color: '226, 232, 240', tiltY: 0.42, rot: -0.25, offset: 0.4 }]
+        : p.key === 'jupiter'
+          ? [
+              { dist: 1.38, speed: 1.15, size: 3.0, color: '253, 224, 71', tiltY: 0.35, rot: 0.18, offset: 1.2 },
+              { dist: 1.66, speed: -0.78, size: 2.5, color: '186, 230, 253', tiltY: 0.35, rot: 0.18, offset: 3.9 },
+            ]
+          : p.key === 'saturn'
+            ? [{ dist: 2.25, speed: 0.72, size: 3.1, color: '253, 230, 138', tiltY: 0.32, rot: -0.34, offset: 2.1 }]
+            : null;
+
+      function drawMoons(frontPass) {
+        if (!moons) return;
+        const sc = getScale();
+        for (const m of moons) {
+          const a = elapsed * m.speed + m.offset;
+          const inFront = Math.sin(a) >= 0;
+          if (inFront !== frontPass) continue;
+          const lx = Math.cos(a) * r * m.dist;
+          const ly = Math.sin(a) * r * m.dist * m.tiltY;
+          const cosR = Math.cos(m.rot);
+          const sinR = Math.sin(m.rot);
+          const mx = pos.x + lx * cosR - ly * sinR;
+          const my = pos.y + lx * sinR + ly * cosR;
+          const mr = m.size * sc;
+          ctx.fillStyle = `rgba(${m.color}, ${inFront ? 0.25 : 0.12})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, mr * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${m.color}, ${inFront ? 0.95 : 0.60})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+
+      drawMoons(false);
 
       if (img && img.complete && img.naturalWidth > 0) {
         const graded = getGradedSprite(p.key, img);
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(tilt);
+        ctx.scale(spritePulse, spritePulse);
         if (p.isWide) {
           // Saturn PNG includes wide tilted rings (~460x260)
           const halfW = r * 2.55;
           const halfH = halfW * (img.naturalHeight / img.naturalWidth);
-          ctx.drawImage(graded, pos.x - halfW, pos.y - halfH, halfW * 2, halfH * 2);
+          ctx.drawImage(graded, -halfW, -halfH, halfW * 2, halfH * 2);
         } else {
           // Spherical planet PNGs have ~6% transparent padding around the globe
           const drawR = r * 1.12;
-          ctx.drawImage(graded, pos.x - drawR, pos.y - drawR, drawR * 2, drawR * 2);
+          ctx.drawImage(graded, -drawR, -drawR, drawR * 2, drawR * 2);
         }
+        ctx.restore();
       }
+
+      drawMoons(true);
 
       // Arrival shockwave ring
       if (isTarget && flight.arrivalPulse > 0) {
@@ -1298,6 +1349,9 @@
           theme = resolved;
           rebuildStaticCaches();
         }
+      },
+      setLandingMode(isLanding) {
+        landingMode = Boolean(isLanding);
       },
       setAu(au) {
         targetAu = Math.max(0, Number(au) || 0);
