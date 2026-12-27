@@ -679,8 +679,11 @@
       const aiBadgeHtml = (isValid && v.ai_evaluated)
         ? `<span class="ai-badge" title="Verified and scored by Groq AI">AI VERIFIED</span>`
         : '';
-      const aiReasonHtml = (isValid && v.ai_evaluated && v.ai_reason)
-        ? `<p class="verdict-ai-reason">${escapeHtml(v.ai_reason)}</p>`
+      const verdictLineText = (isValid && v.ai_evaluated && v.ai_reason)
+        ? v.ai_reason
+        : (isValid ? tierMeta.note : '');
+      const verdictLineHtml = verdictLineText
+        ? `<p class="verdict-ai-reason">${escapeHtml(verdictLineText)}</p>`
         : '';
 
       centerHtml = `
@@ -689,12 +692,12 @@
             <span class="verdict-planet" aria-hidden="true">${Icons.planet(tierMeta.planet, 36)}</span>
             <div class="verdict-tier-title tier-${tier}">${tierMeta.label}</div>
           </div>
+          ${verdictLineHtml}
           <div class="verdict-quote">${answerText}${aiBadgeHtml}</div>
           <div class="verdict-meta">
             <span class="verdict-pts">${isValid ? `+${v.points_awarded}` : '0'} PTS</span>
             ${metaNote ? `<span class="verdict-sep" aria-hidden="true"></span><span class="verdict-stat">${metaNote}</span>` : ''}
           </div>
-          ${aiReasonHtml}
           ${flagNote ? `<div class="verdict-flag">${flagNote}</div>` : ''}
         </div>
       `;
