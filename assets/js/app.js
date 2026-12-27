@@ -381,16 +381,9 @@
     updateHeaderNav('play');
 
     const selectedMode = state.modes.find((m) => m.slug === state.selectedModeSlug) || state.modes[0];
-    const sample = HERO_SAMPLES[state.heroSampleIdx];
-    const totalPrompts = state.modes
-      .filter((m) => m.slug !== 'mixed')
-      .reduce((s, m) => s + (m.question_count || 0), 0) || 40;
-    const themedModeCount = state.modes.filter((m) => m.slug !== 'mixed').length || 5;
 
-    if (!state.showSignalGuide) {
-      Space.resetToSun();
-      Space.setAu(0);
-    }
+    Space.resetToSun();
+    Space.setAu(0);
 
     const diffButtons = state.difficulties.map((d) => `
       <button type="button" class="mini-diff ${d.key === state.selectedDifficulty ? 'is-active' : ''}" data-diff="${escapeHtml(d.key)}" aria-pressed="${d.key === state.selectedDifficulty}">
@@ -398,34 +391,9 @@
       </button>
     `).join('');
 
-    const guideHtml = state.showSignalGuide
-      ? `
-        <div class="disclosure-panel">
-          <p class="disclosure-copy">Every prompt launches from the <strong>Sun</strong>. Rarer answers carry your probe further — all the way to <strong>Pluto</strong>. Preview answers for “Name a country in Europe”:</p>
-          <div class="sample-row">
-            ${HERO_SAMPLES.map((item, idx) => `
-              <button type="button" class="sample-btn ${idx === state.heroSampleIdx ? 'is-active' : ''}" data-sample-idx="${idx}">
-                <span class="sample-ans">${escapeHtml(item.answer)}</span>
-                <span class="sample-tier-mini tier-text-${item.tier}">${TIER_INFO[item.tier].short}</span>
-              </button>
-            `).join('')}
-          </div>
-          <div class="sample-readout">
-            <span class="sample-readout-left">
-              <span>${Icons.planet(TIER_INFO[sample.tier].planet, 34)}</span>
-              <span>${escapeHtml(sample.answer)} · ${escapeHtml(sample.pct)} pick rate · <strong class="tier-text-${sample.tier}">${TIER_INFO[sample.tier].label}</strong></span>
-            </span>
-            <span class="sample-depth">${formatAu(sample.pts)} · +${sample.pts} pts</span>
-          </div>
-        </div>
-      `
-      : '';
-
     els.viewRoot.innerHTML = `
       <section class="surface-screen">
-        <span class="hero-eyebrow">SUN → MERCURY → EARTH → SATURN → PLUTO</span>
         <h1 class="hero-title">OUTLIER</h1>
-        <p class="hero-subtitle">Answer open-ended trivia with the rarest valid picks. Common answers stop at Mercury — true Outliers reach Pluto.</p>
 
         <div class="surface-stack">
           <div class="launch-card">
@@ -433,7 +401,6 @@
               <div class="mode-chip">
                 <span>${selectedMode ? Icons.emblem(selectedMode.icon_key) : ''}</span>
                 <span class="mode-chip-name">${selectedMode ? escapeHtml(selectedMode.name) : 'Geography'}</span>
-                <span class="mode-chip-count">${state.questionsPerRound}Q</span>
               </div>
               <div class="diff-segment" role="group" aria-label="Difficulty">
                 ${diffButtons}
@@ -446,50 +413,13 @@
             </button>
           </div>
 
-          <div class="signal-disclosure">
-            <button type="button" class="disclosure-toggle" id="btn-toggle-guide" aria-expanded="${state.showSignalGuide}">
-              <span>${state.showSignalGuide ? '▾' : '▸'}</span>
-              <span>HOW RARITY TRAJECTORIES WORK</span>
-            </button>
-            ${guideHtml}
-          </div>
-
           <div class="surface-actions">
             <a href="#modes" class="btn-secondary">Browse Modes</a>
             <a href="#leaderboard" class="btn-secondary">Leaderboard</a>
           </div>
-
-          <p class="surface-caption">
-            ${themedModeCount} TOPIC MODES + MIXED ORBIT · ${totalPrompts} PROMPTS · 6 PLANETARY TIERS
-          </p>
         </div>
       </section>
     `;
-
-    document.getElementById('btn-toggle-guide').addEventListener('click', () => {
-      Audio.click();
-      state.showSignalGuide = !state.showSignalGuide;
-      if (state.showSignalGuide) {
-        const item = HERO_SAMPLES[state.heroSampleIdx];
-        Space.launchToTier(item.tier, 2.7, false);
-        Space.setAu(toAu(item.pts));
-      } else {
-        Space.resetToSun();
-        Space.setAu(0);
-      }
-      renderSurfaceView();
-    });
-
-    els.viewRoot.querySelectorAll('[data-sample-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.heroSampleIdx = Number(btn.getAttribute('data-sample-idx'));
-        const item = HERO_SAMPLES[state.heroSampleIdx];
-        Audio.launch(item.tier, 2.7);
-        Space.launchToTier(item.tier, 2.7, false);
-        Space.setAu(toAu(item.pts));
-        renderSurfaceView();
-      });
-    });
 
     els.viewRoot.querySelectorAll('[data-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -508,13 +438,6 @@
     setDivingMode(false);
     updateHeaderNav('modes');
     Space.resetToSun();
-
-    const diffPills = state.difficulties.map((d) => `
-      <button type="button" class="diff-pill ${d.key === state.selectedDifficulty ? 'is-active' : ''}" data-diff="${escapeHtml(d.key)}" aria-pressed="${d.key === state.selectedDifficulty}">
-        <span>${escapeHtml(d.label)}</span>
-        <strong>${escapeHtml(d.time_limit_sec)}s · ${escapeHtml(d.multiplier)}x</strong>
-      </button>
-    `).join('');
 
     const mixedMode = state.modes.find((m) => m.slug === 'mixed');
     const themedModes = state.modes.filter((m) => m.slug !== 'mixed');
@@ -555,25 +478,13 @@
       <section class="panel-screen">
         <div class="panel-head-centered">
           <h1 class="panel-title">Choose a Mission</h1>
-          <p class="panel-lead">Shuffle all 40 prompts in Mixed mode, or focus on one topic bank below.</p>
-        </div>
-
-        <div class="difficulty-strip" role="group" aria-label="Difficulty">
-          ${diffPills}
+          <p class="panel-lead">Shuffle all ${mixedMode ? mixedMode.question_count : 60} prompts in Mixed mode, or focus on one topic bank below.</p>
         </div>
 
         ${featuredHtml}
         <div class="pack-grid">${cards}</div>
       </section>
     `;
-
-    els.viewRoot.querySelectorAll('[data-diff]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        Audio.click();
-        state.selectedDifficulty = btn.getAttribute('data-diff');
-        renderModesView();
-      });
-    });
 
     els.viewRoot.querySelectorAll('[data-pick-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -679,12 +590,9 @@
       const aiBadgeHtml = (isValid && v.ai_evaluated)
         ? `<span class="ai-badge" title="Verified and scored by Groq AI">AI VERIFIED</span>`
         : '';
-      const tierLineHtml = isValid && tierMeta.note
-        ? `<p class="verdict-tier-note">${escapeHtml(tierMeta.note)}</p>`
-        : '';
       const answerNoteText = (isValid && v.ai_evaluated && v.ai_reason)
         ? v.ai_reason
-        : (isValid ? `Answered in ${formatSeconds(v.time_taken_ms)} · +${formatAu(v.points_awarded)}` : '');
+        : (isValid ? `Answered in ${formatSeconds(v.time_taken_ms)}` : '');
       const answerNoteHtml = answerNoteText
         ? `<p class="verdict-ai-reason">${escapeHtml(answerNoteText)}</p>`
         : '';
@@ -708,7 +616,6 @@
             <span class="verdict-planet" aria-hidden="true">${Icons.planet(tierMeta.planet, 36)}</span>
             <div class="verdict-tier-title tier-${tier}">${tierMeta.label}</div>
           </div>
-          ${tierLineHtml}
           <div class="verdict-quote">${answerText}${aiBadgeHtml}</div>
           ${answerNoteHtml}
           <div class="verdict-meta">
@@ -722,13 +629,7 @@
     }
 
     const dockHtml = g.launching
-      ? `
-        <button type="button" class="flight-banner" id="btn-skip-launch" role="status">
-          <span class="flight-banner-dot" aria-hidden="true"></span>
-          <span>LAUNCHING FROM SUN → ${escapeHtml(g.launchTargetLabel)}</span>
-          <span class="flight-skip-hint">SKIP</span>
-        </button>
-      `
+      ? ''
       : !v
         ? `
           <div class="suggest-bar" id="suggest-bar" aria-live="polite" hidden></div>
@@ -748,7 +649,7 @@
             <button type="submit" class="btn-primary" id="btn-submit-answer">Submit</button>
           </form>
           <div class="dive-aux-row">
-            <span>${escapeHtml(g.rules.label)} · ${escapeHtml(g.rules.multiplier)}x · Wrong answers let you keep trying until time runs out</span>
+            <span></span>
             <button type="button" class="aux-link" id="btn-quit-dive">Exit</button>
           </div>
         `
@@ -762,10 +663,6 @@
     els.viewRoot.innerHTML = `
       <section class="dive-screen">
         <div class="dive-hud">
-          <div class="hud-pill hud-pill--au">
-            <span class="hud-dot" aria-hidden="true"></span>
-            <span id="hud-au-val">${formatAu(g.totalScore)}</span>
-          </div>
           <div class="hud-progress-pill">
             <div class="signal-dots" aria-hidden="true">${dotsHtml}</div>
             <span class="signal-counter">${q.number} / ${g.totalQuestions}</span>
@@ -782,10 +679,6 @@
     `;
 
     if (g.launching) {
-      const skipBtn = document.getElementById('btn-skip-launch');
-      if (skipBtn && typeof g.finishLaunch === 'function') {
-        skipBtn.addEventListener('click', g.finishLaunch);
-      }
       return;
     }
 
@@ -1426,12 +1319,6 @@
     els.authForm.addEventListener('submit', handleAuthSubmit);
 
     Space.init();
-    Space.onAuChange((au) => {
-      const auEl = document.getElementById('hud-au-val');
-      if (auEl) {
-        auEl.textContent = `${au.toFixed(1)} AU`;
-      }
-    });
 
     try {
       const [authRes] = await Promise.all([API.getSession(), loadModes()]);
