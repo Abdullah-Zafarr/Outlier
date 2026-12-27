@@ -459,13 +459,6 @@ svg {
   background: var(--cyan-soft);
 }
 
-.auth-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--emerald);
-}
-
 /* ---------- Main Container & Footer ---------- */
 #app-main {
   position: relative;
@@ -1280,8 +1273,6 @@ svg {
 
 /* Keep every non-summary card/box completely clear so planets stay visible behind them */
 .launch-card,
-.table-wrap,
-.stat-card,
 .empty-card,
 .loading-box,
 .disclosure-panel,
@@ -1315,8 +1306,6 @@ svg {
 
 [data-theme="dark"] .launch-card,
 [data-theme="dark"] .pack-card,
-[data-theme="dark"] .table-wrap,
-[data-theme="dark"] .stat-card,
 [data-theme="dark"] .empty-card,
 [data-theme="dark"] .disclosure-panel,
 [data-theme="dark"] .final-summary-intro {
@@ -1945,9 +1934,8 @@ svg {
   overflow-x: auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
-  background: var(--surface-card);
-  backdrop-filter: blur(16px);
-  box-shadow: var(--shadow-sm);
+  background: var(--surface-card-solid);
+  box-shadow: var(--shadow-card);
 }
 
 .data-table {
@@ -2011,9 +1999,9 @@ svg {
 .stat-card {
   padding: 16px 18px;
   border-radius: var(--radius-md);
-  background: var(--surface-card);
+  background: var(--surface-card-solid);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-sm);
 }
 
 .stat-card.is-accent {

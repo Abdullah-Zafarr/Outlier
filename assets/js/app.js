@@ -174,7 +174,6 @@
       const name = escapeHtml(state.player.display_name || state.player.username);
       els.headerAuth.innerHTML = `
         <a href="#profile" class="auth-pill-btn" aria-label="Profile for ${name}">
-          <span class="auth-dot" aria-hidden="true"></span>
           <span>${name}</span>
         </a>
         <button type="button" class="auth-pill-btn" id="btn-logout">Sign Out</button>
