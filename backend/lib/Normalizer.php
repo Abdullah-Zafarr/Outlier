@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Normalizes player answers and canonical seed answers with identical rules
  * so matching stays predictable across punctuation, accents, and articles.
  */
-final class Normalizer
+final class AnswerNormalizer
 {
     /** @var array<string, string> */
     private const ACCENT_MAP = [

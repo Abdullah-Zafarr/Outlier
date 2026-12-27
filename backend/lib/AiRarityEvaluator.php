@@ -25,7 +25,7 @@ final class AiRarityEvaluator
     public static function looksLikeGibberish(string $rawAnswer): bool
     {
         $trimmed = trim($rawAnswer);
-        $norm = Normalizer::normalize($trimmed);
+        $norm = AnswerNormalizer::normalize($trimmed);
 
         if (strlen($norm) < 2 || strlen($norm) > 80) {
             return true;

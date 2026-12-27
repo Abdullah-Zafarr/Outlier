@@ -110,7 +110,7 @@ final class ScoringEngine
         array $aiResult
     ): ?array {
         $canonical = (string) $aiResult['canonical_answer'];
-        $normCanonical = Normalizer::normalize($canonical);
+        $normCanonical = AnswerNormalizer::normalize($canonical);
         if ($normCanonical === '') {
             $normCanonical = $normalizedInput;
         }
@@ -273,7 +273,7 @@ final class ScoringEngine
         array $usedAnswerIds = []
     ): array {
         $rules = self::getDifficultyConfig($difficulty);
-        $normalizedInput = Normalizer::normalize($rawAnswer);
+        $normalizedInput = AnswerNormalizer::normalize($rawAnswer);
 
         if ($normalizedInput === '') {
             return [
@@ -424,7 +424,7 @@ final class ScoringEngine
      */
     public static function suggestAnswers(PDO $pdo, int $questionId, string $rawQuery, int $limit = 2): array
     {
-        $normalized = Normalizer::normalize($rawQuery);
+        $normalized = AnswerNormalizer::normalize($rawQuery);
         if (strlen($normalized) < 4) {
             return [];
         }

@@ -75,7 +75,7 @@ function writeSeedSql(string $path, array $modes): void
             $seenNorm = [];
             foreach ($question['answers'] as $ans) {
                 [$canonical, $rarityScore, $popularityPct, $aliases] = $ans;
-                $norm = Normalizer::normalize((string) $canonical);
+                $norm = AnswerNormalizer::normalize((string) $canonical);
                 if ($norm === '' || isset($seenNorm[$norm])) {
                     continue;
                 }
@@ -96,7 +96,7 @@ function writeSeedSql(string $path, array $modes): void
 
                 $seenAliases = [$norm => true];
                 foreach ($aliases as $alias) {
-                    $normAlias = Normalizer::normalize((string) $alias);
+                    $normAlias = AnswerNormalizer::normalize((string) $alias);
                     if ($normAlias === '' || isset($seenAliases[$normAlias])) {
                         continue;
                     }
@@ -261,7 +261,7 @@ try {
             $seenNorm = [];
             foreach ($question['answers'] as $ans) {
                 [$canonical, $rarityScore, $popularityPct, $aliases] = $ans;
-                $norm = Normalizer::normalize((string) $canonical);
+                $norm = AnswerNormalizer::normalize((string) $canonical);
                 if ($norm === '' || isset($seenNorm[$norm])) {
                     continue;
                 }
@@ -281,7 +281,7 @@ try {
 
                 $seenAliases = [$norm => true];
                 foreach ($aliases as $alias) {
-                    $normAlias = Normalizer::normalize((string) $alias);
+                    $normAlias = AnswerNormalizer::normalize((string) $alias);
                     if ($normAlias === '' || isset($seenAliases[$normAlias])) {
                         continue;
                     }
