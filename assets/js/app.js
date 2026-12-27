@@ -727,59 +727,42 @@
 
     state.submitting = true;
 
-    // Two-step Enter autocorrect (zero spoilers while typing)
+    // Two-step Enter autocorrect is checked server-side in the same submit request (zero extra round trip).
     const answerLower = answerText.toLowerCase();
-    if (!timedOut && answerText.length >= 4 && answerLower !== state.autocorrectConfirmed) {
-      let topCorrection = null;
-      if (submitBtn) submitBtn.disabled = true;
-      try {
-        const check = await API.suggestAnswers(state.activeGame.sessionToken, answerText);
-        const list = Array.isArray(check.suggestions) ? check.suggestions : [];
-        topCorrection = list[0] || null;
-      } catch {
-        topCorrection = null;
-      }
+    const shouldCheckAutocorrect = !timedOut && answerText.length >= 4 && answerLower !== state.autocorrectConfirmed;
 
-      if (
-        !state.timer.expired
-        && state.activeGame
-        && !state.activeGame.verdict
-        && topCorrection
-        && topCorrection.trim().toLowerCase() !== answerLower
-      ) {
-        const corrected = topCorrection.trim();
-        if (input) {
-          input.value = corrected;
-          input.disabled = false;
-          input.focus();
-        }
-        if (submitBtn) submitBtn.disabled = false;
-        state.autocorrectConfirmed = corrected.toLowerCase();
-        Audio.click();
-        showAutocorrectNotice(corrected);
-        announce(`Autocorrected to ${corrected}. Press Enter again to submit.`);
-        state.submitting = false;
-        return;
-      }
-
-      if (state.timer.expired && state.activeGame && !state.activeGame.verdict) {
-        state.submitting = false;
-        setTimeout(() => handleSubmitAnswer(true), 0);
-        return;
-      }
-
-      if (submitBtn) submitBtn.disabled = false;
-    }
-
-    clearAutocorrectNotice(true);
     if (timedOut) {
+      clearAutocorrectNotice(true);
       stopTimer();
       if (input) input.disabled = true;
     }
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      const res = await API.submitAnswer(state.activeGame.sessionToken, answerText, timedOut);
+      const res = await API.submitAnswer(state.activeGame.sessionToken, answerText, timedOut, shouldCheckAutocorrect);
+
+      if (res.autocorrect) {
+        if (state.timer.expired && state.activeGame && !state.activeGame.verdict) {
+          setTimeout(() => handleSubmitAnswer(true), 0);
+          return;
+        }
+        if (state.activeGame && !state.activeGame.verdict) {
+          const corrected = String(res.autocorrect).trim();
+          if (input) {
+            input.value = corrected;
+            input.disabled = false;
+            input.focus();
+          }
+          if (submitBtn) submitBtn.disabled = false;
+          state.autocorrectConfirmed = corrected.toLowerCase();
+          Audio.click();
+          showAutocorrectNotice(corrected);
+          announce(`Autocorrected to ${corrected}. Press Enter again to submit.`);
+        }
+        return;
+      }
+
+      clearAutocorrectNotice(true);
 
       // Invalid or duplicate answer while time remains: keep prompt & timer alive.
       if (res.retry) {

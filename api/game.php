@@ -113,14 +113,43 @@ try {
             $ansStmt->execute([':sid' => (int) $session['id']]);
             $answerRows = $ansStmt->fetchAll();
 
+            $rareByQuestion = [];
+            $uniqueQuestionIds = array_values(array_unique(array_map(
+                static fn (array $r): int => (int) $r['question_id'],
+                $answerRows
+            )));
+            if (!empty($uniqueQuestionIds)) {
+                $placeholders = implode(',', array_fill(0, count($uniqueQuestionIds), '?'));
+                $rareStmt = $pdo->prepare(
+                    "SELECT id, question_id, canonical_answer, rarity_score
+                     FROM accepted_answers
+                     WHERE question_id IN ($placeholders)
+                     ORDER BY question_id ASC, rarity_score DESC, popularity_pct ASC"
+                );
+                $rareStmt->execute($uniqueQuestionIds);
+                foreach ($rareStmt->fetchAll() as $rRow) {
+                    $rareByQuestion[(int) $rRow['question_id']][] = $rRow;
+                }
+            }
+
             $breakdown = [];
             foreach ($answerRows as $row) {
-                $rarest = ScoringEngine::fetchRareExamples(
-                    $pdo,
-                    (int) $row['question_id'],
-                    $row['matched_answer_id'] !== null ? (int) $row['matched_answer_id'] : null,
-                    2
-                );
+                $qid = (int) $row['question_id'];
+                $excludeId = $row['matched_answer_id'] !== null ? (int) $row['matched_answer_id'] : null;
+                $rarest = [];
+                foreach ($rareByQuestion[$qid] ?? [] as $cand) {
+                    if ($excludeId !== null && (int) $cand['id'] === $excludeId) {
+                        continue;
+                    }
+                    $rarest[] = [
+                        'answer' => (string) $cand['canonical_answer'],
+                        'rarity_score' => (int) $cand['rarity_score'],
+                        'rarity_tier' => ScoringEngine::depthTierFromScore((int) $cand['rarity_score']),
+                    ];
+                    if (count($rarest) >= 2) {
+                        break;
+                    }
+                }
                 $breakdown[] = [
                     'question_number' => (int) $row['question_number'],
                     'prompt' => (string) $row['prompt'],
@@ -278,6 +307,7 @@ try {
         $token = trim((string) ($body['session_token'] ?? ''));
         $rawAnswer = mb_substr(trim((string) ($body['answer'] ?? '')), 0, 140, 'UTF-8');
         $timedOutClient = (bool) ($body['timed_out'] ?? false);
+        $checkAutocorrect = (bool) ($body['check_autocorrect'] ?? false);
 
         if ($token === '') {
             jsonResponse(['error' => 'Missing session token.'], 400);
@@ -323,12 +353,23 @@ try {
             $cappedElapsedMs = min($elapsedMs, $limitMs);
             $serverTimedOut = $elapsedMs > ($limitMs + ScoringEngine::NETWORK_GRACE_MS);
 
-            // Prevent double-answering the exact same question number.
-            $dupQ = $pdo->prepare(
-                'SELECT id FROM session_answers WHERE session_id = :sid AND question_number = :qnum LIMIT 1'
+            // Single query checks duplicate question_number and collects previously matched answer IDs.
+            $existingStmt = $pdo->prepare(
+                'SELECT question_number, matched_answer_id FROM session_answers WHERE session_id = :sid'
             );
-            $dupQ->execute([':sid' => (int) $session['id'], ':qnum' => $questionNumber]);
-            if ($dupQ->fetch()) {
+            $existingStmt->execute([':sid' => (int) $session['id']]);
+            $usedAnswerIds = [];
+            $alreadyAnswered = false;
+            foreach ($existingStmt->fetchAll() as $existingRow) {
+                if ((int) $existingRow['question_number'] === $questionNumber) {
+                    $alreadyAnswered = true;
+                    break;
+                }
+                if ($existingRow['matched_answer_id'] !== null) {
+                    $usedAnswerIds[] = (int) $existingRow['matched_answer_id'];
+                }
+            }
+            if ($alreadyAnswered) {
                 $pdo->rollBack();
                 jsonResponse(['error' => 'This question has already been answered.'], 409);
             }
@@ -350,16 +391,24 @@ try {
                 ];
                 $submittedStore = $timedOutClient && $rawAnswer === '' ? '' : $rawAnswer;
             } else {
-                // Collect previously matched answer IDs in this round.
-                $usedStmt = $pdo->prepare(
-                    'SELECT matched_answer_id FROM session_answers
-                     WHERE session_id = :sid AND matched_answer_id IS NOT NULL'
-                );
-                $usedStmt->execute([':sid' => (int) $session['id']]);
-                $usedAnswerIds = array_map('intval', $usedStmt->fetchAll(PDO::FETCH_COLUMN));
-
                 $evaluation = ScoringEngine::evaluateAnswer($pdo, $questionId, $rawAnswer, $difficulty, $usedAnswerIds);
                 $submittedStore = $rawAnswer;
+
+                if (
+                    $checkAutocorrect
+                    && $evaluation['status'] === 'valid'
+                    && !empty($evaluation['typo_corrected'])
+                    && $evaluation['matched_answer'] !== null
+                    && mb_strtolower((string) $evaluation['matched_answer'], 'UTF-8') !== mb_strtolower($rawAnswer, 'UTF-8')
+                ) {
+                    $pdo->rollBack();
+                    $remainingMs = max(0, $limitMs - $elapsedMs);
+                    jsonResponse([
+                        'autocorrect' => (string) $evaluation['matched_answer'],
+                        'question_number' => $questionNumber,
+                        'remaining_ms' => $remainingMs,
+                    ]);
+                }
 
                 // Keep the prompt alive on invalid or duplicate answers while time remains.
                 if ($evaluation['status'] !== 'valid') {

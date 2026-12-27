@@ -9,23 +9,35 @@ try {
     $pdo = getDbConnection();
     $player = currentPlayer($pdo);
 
-    // Ensure the featured cross-mode shuffle exists without requiring a manual reseed.
-    $pdo->exec(
-        "INSERT IGNORE INTO game_modes (slug, name, description, topics, icon_key, sort_order)
-         VALUES ('mixed', 'Mixed Dive', 'All five topic banks shuffled into one daily-style dive.', 'Geography, General Knowledge, Movies, Sports and History', 'waves', 0)"
-    );
+    $modesSql = 'SELECT m.id, m.slug, m.name, m.description, m.topics, m.icon_key, m.sort_order,
+                        COUNT(q.id) AS question_count
+                 FROM game_modes m
+                 LEFT JOIN questions q ON q.mode_id = m.id
+                 GROUP BY m.id
+                 ORDER BY m.sort_order ASC, m.id ASC';
 
-    $totalQuestionsAll = (int) $pdo->query('SELECT COUNT(*) FROM questions')->fetchColumn();
+    $modes = $pdo->query($modesSql)->fetchAll();
 
-    $stmt = $pdo->query(
-        'SELECT m.id, m.slug, m.name, m.description, m.topics, m.icon_key, m.sort_order,
-                COUNT(q.id) AS question_count
-         FROM game_modes m
-         LEFT JOIN questions q ON q.mode_id = m.id
-         GROUP BY m.id
-         ORDER BY m.sort_order ASC, m.id ASC'
-    );
-    $modes = $stmt->fetchAll();
+    // Ensure the featured cross-mode shuffle exists without running a write on every GET.
+    $hasMixed = false;
+    foreach ($modes as $mode) {
+        if ($mode['slug'] === 'mixed') {
+            $hasMixed = true;
+            break;
+        }
+    }
+    if (!$hasMixed) {
+        $pdo->exec(
+            "INSERT IGNORE INTO game_modes (slug, name, description, topics, icon_key, sort_order)
+             VALUES ('mixed', 'Mixed Dive', 'All five topic banks shuffled into one daily-style dive.', 'Geography, General Knowledge, Movies, Sports and History', 'waves', 0)"
+        );
+        $modes = $pdo->query($modesSql)->fetchAll();
+    }
+
+    $totalQuestionsAll = 0;
+    foreach ($modes as $mode) {
+        $totalQuestionsAll += (int) $mode['question_count'];
+    }
 
     $playerStatsByMode = [];
     if ($player !== null) {

@@ -69,7 +69,7 @@ window.OutlierAPI = (function () {
         }),
       });
     },
-    submitAnswer(sessionToken, answer, timedOut = false) {
+    submitAnswer(sessionToken, answer, timedOut = false, checkAutocorrect = false) {
       return request('api/game.php', {
         method: 'POST',
         body: JSON.stringify({
@@ -77,6 +77,7 @@ window.OutlierAPI = (function () {
           session_token: sessionToken,
           answer,
           timed_out: timedOut,
+          check_autocorrect: checkAutocorrect,
         }),
       });
     },
