@@ -4,12 +4,12 @@
   'use strict';
 
   const PLANETS = [
-    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.21,  yFrac: 0.80,  radius: 19 },
-    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.125, yFrac: 0.585, radius: 30 },
-    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.185, yFrac: 0.445, radius: 33 },
-    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.255, yFrac: 0.285, radius: 56 },
-    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.81,  yFrac: 0.54,  radius: 46, isWide: true },
-    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.86,  yFrac: 0.27,  radius: 26 },
+    { key: 'mercury', tier: 'plankton',   label: 'MERCURY', au: 0.4,  xFrac: 0.20,  yFrac: 0.86,  radius: 20 },
+    { key: 'venus',   tier: 'too_clever', label: 'VENUS',   au: 0.7,  xFrac: 0.24,  yFrac: 0.62,  radius: 30 },
+    { key: 'earth',   tier: 'schooler',   label: 'EARTH',   au: 1.0,  xFrac: 0.24,  yFrac: 0.34,  radius: 34 },
+    { key: 'jupiter', tier: 'rare',       label: 'JUPITER', au: 5.2,  xFrac: 0.48,  yFrac: 0.72,  radius: 56 },
+    { key: 'saturn',  tier: 'deep_cut',   label: 'SATURN',  au: 9.5,  xFrac: 0.74,  yFrac: 0.58,  radius: 48, isWide: true },
+    { key: 'pluto',   tier: 'outlier',    label: 'PLUTO',   au: 39.5, xFrac: 0.86,  yFrac: 0.24,  radius: 28 },
   ];
 
   const TIER_TO_PLANET = {};
@@ -604,7 +604,7 @@
         earth:   'saturate(1.32) contrast(1.14) brightness(1.06)',
         jupiter: 'saturate(1.34) contrast(1.16) brightness(1.02)',
         saturn:  'saturate(1.24) contrast(1.14) brightness(1.04) sepia(0.10)',
-        pluto:   'saturate(1.7) contrast(1.16) brightness(0.95)',
+        pluto:   'saturate(0.92) contrast(1.12) brightness(1.02)',
       };
 
       gctx.filter = filters[key] || 'none';
@@ -681,21 +681,15 @@
           gctx.restore();
         }
       } else if (key === 'pluto') {
-        // Re-grade pale grey Pluto into deep cobalt-sapphire orb matching reference
-        gctx.globalCompositeOperation = 'source-atop';
-        const pg = gctx.createRadialGradient(cx - rad * 0.34, cy - rad * 0.32, rad * 0.08, cx + rad * 0.16, cy + rad * 0.18, rad * 1.15);
-        pg.addColorStop(0.0, 'rgba(96, 168, 255, 0.62)');
-        pg.addColorStop(0.48, 'rgba(20, 62, 196, 0.76)');
-        pg.addColorStop(1.0, light ? 'rgba(14, 38, 128, 0.72)' : 'rgba(4, 8, 28, 0.88)');
-        gctx.fillStyle = pg;
-        gctx.fillRect(0, 0, w, h);
-
-        // Crisp sunlit upper-left icy cyan rim highlight
-        const rim = gctx.createRadialGradient(cx - rad * 0.56, cy - rad * 0.52, rad * 0.04, cx - rad * 0.38, cy - rad * 0.34, rad * 0.55);
-        rim.addColorStop(0.0, 'rgba(186, 230, 255, 0.42)');
-        rim.addColorStop(1.0, 'rgba(56, 148, 255, 0)');
-        gctx.fillStyle = rim;
-        gctx.fillRect(0, 0, w, h);
+        // Keep authentic icy pale silver-white New Horizons Pluto (not blue Neptune)
+        if (!light) {
+          const sh = gctx.createRadialGradient(cx - rad * 0.34, cy + rad * 0.30, rad * 0.18, cx + rad * 0.18, cy - rad * 0.16, rad * 1.16);
+          sh.addColorStop(0.0, 'rgba(241, 245, 249, 0.12)');
+          sh.addColorStop(0.50, 'rgba(0, 0, 0, 0)');
+          sh.addColorStop(1.0, 'rgba(4, 6, 14, 0.64)');
+          gctx.fillStyle = sh;
+          gctx.fillRect(0, 0, w, h);
+        }
       }
 
       gctx.restore();
@@ -836,16 +830,16 @@
 
       // Subtle atmospheric / target halo
       if (isTarget || p.key === 'pluto' || p.key === 'earth' || p.key === 'venus') {
-        const haloR = r * (isTarget ? 2.45 : 1.78);
+        const haloR = r * (isTarget ? 2.45 : 1.72);
         const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.70, pos.x, pos.y, haloR);
         const col = isTarget
           ? '239, 68, 68'
           : p.key === 'pluto'
-            ? '59, 130, 246'
+            ? '226, 232, 240'
             : p.key === 'venus'
               ? '234, 88, 12'
-              : '251, 146, 60';
-        halo.addColorStop(0, `rgba(${col}, ${isTarget ? 0.34 : 0.18})`);
+              : '125, 211, 252';
+        halo.addColorStop(0, `rgba(${col}, ${isTarget ? 0.34 : 0.16})`);
         halo.addColorStop(1, `rgba(${col}, 0)`);
         ctx.fillStyle = halo;
         ctx.beginPath();
@@ -867,31 +861,11 @@
         }
       }
 
-      // Luminous golden-amber orbital ring halo around Earth matching reference
-      if (p.key === 'earth') {
-        ctx.save();
-        ctx.shadowColor = 'rgba(251, 146, 60, 0.75)';
-        ctx.shadowBlur = 12;
-        ctx.strokeStyle = 'rgba(251, 146, 60, 0.30)';
-        ctx.lineWidth = 4.2;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, r * 1.16, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255, 200, 124, 0.88)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, r * 1.16, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
       // Arrival shockwave ring
       if (isTarget && flight.arrivalPulse > 0) {
         const pAlpha = (1 - flight.arrivalPulse) * 0.85;
         ctx.strokeStyle = p.key === 'pluto'
-          ? `rgba(96, 168, 255, ${pAlpha})`
+          ? `rgba(251, 191, 36, ${pAlpha})`
           : `rgba(239, 68, 68, ${pAlpha})`;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
