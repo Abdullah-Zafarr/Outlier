@@ -19,6 +19,7 @@
   const AudioEngine = (function () {
     let ctx = null;
     let muted = false;
+    let rumbleBuffer = null;
     try {
       muted = localStorage.getItem('outlier_muted') === '1';
     } catch {
@@ -58,23 +59,30 @@
       osc.stop(now + dur + 0.03);
     }
 
-    function rocketRumble(durationSec = 4.0) {
-      const c = ensureCtx();
-      if (!c) return;
+    function ensureRumbleBuffer(c) {
+      if (rumbleBuffer && rumbleBuffer.sampleRate === c.sampleRate) {
+        return rumbleBuffer;
+      }
       const sampleRate = c.sampleRate;
-      const length = Math.floor(sampleRate * durationSec);
+      const length = sampleRate * 2;
       const buffer = c.createBuffer(1, length, sampleRate);
       const data = buffer.getChannelData(0);
       let last = 0;
       for (let i = 0; i < length; i++) {
-        // Warm brown-ish rocket roar noise
         const white = Math.random() * 2 - 1;
         last = (last + 0.05 * white) / 1.05;
         data[i] = last * 3.2;
       }
+      rumbleBuffer = buffer;
+      return buffer;
+    }
 
+    function rocketRumble(durationSec = 4.0) {
+      const c = ensureCtx();
+      if (!c) return;
       const src = c.createBufferSource();
-      src.buffer = buffer;
+      src.buffer = ensureRumbleBuffer(c);
+      src.loop = true;
 
       const filter = c.createBiquadFilter();
       filter.type = 'lowpass';
@@ -92,7 +100,7 @@
       src.connect(filter);
       filter.connect(g);
       g.connect(c.destination);
-      src.start(now);
+      src.start(now, Math.random() * 0.5);
       src.stop(now + durationSec + 0.05);
     }
 
@@ -115,6 +123,8 @@
         tone(680, 0.14, 'sine', 0.045, 0, 740);
       },
       start() {
+        const c = ensureCtx();
+        if (c) ensureRumbleBuffer(c);
         tone(280, 0.18, 'sine', 0.05, 0, 420);
         tone(420, 0.22, 'triangle', 0.045, 0.08, 560);
       },
@@ -146,14 +156,23 @@
     };
   })();
 
-  /* ---------- Preload NASA-Style Transparent PNG Sprites ---------- */
-  function loadSprites() {
+  /* ---------- Preload High-Quality WebP Sprites (PNG fallback) ---------- */
+  function loadSprites(onReady) {
     const names = ['sun', 'mercury', 'venus', 'earth', 'jupiter', 'saturn', 'pluto', 'spaceship'];
     const map = {};
     names.forEach((name) => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = `assets/img/${name}.png`;
+      let fellBack = false;
+      img.onload = () => {
+        if (typeof onReady === 'function') onReady(name, img);
+      };
+      img.onerror = () => {
+        if (fellBack) return;
+        fellBack = true;
+        img.src = `assets/img/${name}.png`;
+      };
+      img.src = `assets/img/${name}.webp`;
       map[name] = img;
     });
     return map;
@@ -175,6 +194,11 @@
     let sprites = null;
     let backdropCanvas = null;
     const gradedSprites = {};
+    const sparkleSprites = {};
+    let rulerDom = null;
+    let lastRulerPct = -1;
+    let lastRulerAuText = '';
+    let lastRulerActiveKey = null;
     const reducedMotion = typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -538,12 +562,49 @@
       };
     }
 
-    function updateRulerDom() {
-      const ruler = document.getElementById('solar-ruler');
-      if (!ruler) return;
+    function getSparkleSprite(color) {
+      if (sparkleSprites[color]) return sparkleSprites[color];
+      const size = 40;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const sctx = off.getContext('2d');
+      const mid = size * 0.5;
+      const g = sctx.createRadialGradient(mid, mid, 0, mid, mid, mid * 0.92);
+      g.addColorStop(0, color);
+      g.addColorStop(0.35, 'rgba(220, 235, 255, 0.36)');
+      g.addColorStop(1, 'rgba(220, 235, 255, 0)');
+      sctx.fillStyle = g;
+      sctx.beginPath();
+      sctx.arc(mid, mid, mid * 0.92, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.strokeStyle = color;
+      sctx.lineWidth = 1.4;
+      sctx.beginPath();
+      sctx.moveTo(0, mid);
+      sctx.lineTo(size, mid);
+      sctx.moveTo(mid, 0);
+      sctx.lineTo(mid, size);
+      sctx.stroke();
+      sparkleSprites[color] = off;
+      return off;
+    }
 
-      const indicator = document.getElementById('ruler-indicator');
-      const valEl = document.getElementById('ruler-au-val');
+    function updateRulerDom() {
+      if (!rulerDom) {
+        const ruler = document.getElementById('solar-ruler');
+        if (!ruler) return;
+        rulerDom = {
+          ruler,
+          indicator: document.getElementById('ruler-indicator'),
+          valEl: document.getElementById('ruler-au-val'),
+          stops: Array.from(ruler.querySelectorAll('[data-ruler-planet]')).map((el) => ({
+            el,
+            key: el.getAttribute('data-ruler-planet'),
+          })),
+        };
+      }
+
       const activeKey = flight.targetKey || flight.landedKey;
 
       let pct = 4;
@@ -558,17 +619,24 @@
         pct = Math.max(4, Math.min(96, (currentAu / 45) * 92 + 4));
       }
 
-      if (indicator) {
-        indicator.style.bottom = `${pct}%`;
-      }
-      if (valEl) {
-        valEl.textContent = `${currentAu.toFixed(1)} AU`;
+      if (rulerDom.indicator && Math.abs(pct - lastRulerPct) >= 0.05) {
+        lastRulerPct = pct;
+        rulerDom.indicator.style.bottom = `${pct}%`;
       }
 
-      ruler.querySelectorAll('[data-ruler-planet]').forEach((el) => {
-        const k = el.getAttribute('data-ruler-planet');
-        el.classList.toggle('is-active', k === activeKey);
-      });
+      const auText = `${currentAu.toFixed(1)} AU`;
+      if (rulerDom.valEl && auText !== lastRulerAuText) {
+        lastRulerAuText = auText;
+        rulerDom.valEl.textContent = auText;
+      }
+
+      if (activeKey !== lastRulerActiveKey) {
+        lastRulerActiveKey = activeKey;
+        for (let i = 0; i < rulerDom.stops.length; i++) {
+          const stop = rulerDom.stops[i];
+          stop.el.classList.toggle('is-active', stop.key === activeKey);
+        }
+      }
     }
 
     function getFlyProgress() {
@@ -707,41 +775,22 @@
         ctx.fillRect(0, 0, width, height);
       }
 
-      for (const s of stars) {
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
         const twinkle = reducedMotion ? 1.0 : (0.62 + 0.38 * Math.sin(elapsed * s.speed + s.phase));
-        const a = s.alpha * twinkle * (light ? 0.20 : 0.92);
-        ctx.save();
-        ctx.globalAlpha = a;
-        ctx.fillStyle = light ? '#1E3A8A' : s.color;
+        ctx.globalAlpha = s.alpha * twinkle * (light ? 0.20 : 0.92);
 
         if (s.sparkle && !light) {
-          // Soft tiny halo + subtle 4-point diffraction cross on hero stars
-          const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 3.8);
-          g.addColorStop(0, s.color);
-          g.addColorStop(0.35, 'rgba(220, 235, 255, 0.36)');
-          g.addColorStop(1, 'rgba(220, 235, 255, 0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r * 3.8, 0, Math.PI * 2);
-          ctx.fill();
-
-          const spikeLen = s.r * 4.2;
-          ctx.strokeStyle = s.color;
-          ctx.lineWidth = 0.7;
-          ctx.beginPath();
-          ctx.moveTo(s.x - spikeLen, s.y);
-          ctx.lineTo(s.x + spikeLen, s.y);
-          ctx.moveTo(s.x, s.y - spikeLen);
-          ctx.lineTo(s.x, s.y + spikeLen);
-          ctx.stroke();
+          const haloR = s.r * 4.2;
+          ctx.drawImage(getSparkleSprite(s.color), s.x - haloR, s.y - haloR, haloR * 2, haloR * 2);
         }
 
         ctx.fillStyle = light ? '#1E3A8A' : s.color;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
     }
 
     function drawOrbits() {
@@ -958,9 +1007,12 @@
     }
 
     function spawnExhaustEmbers(x, y, heading, count, intense) {
+      if (particles.length >= 140) return;
+      const room = 140 - particles.length;
+      const spawnCount = Math.min(count, room);
       const bx = x - Math.cos(heading) * 16;
       const by = y - Math.sin(heading) * 16;
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < spawnCount; i++) {
         const spread = (Math.random() - 0.5) * (intense ? 0.85 : 0.45);
         const speed = (intense ? 90 : 55) + Math.random() * (intense ? 110 : 65);
         const ang = heading + Math.PI + spread;
@@ -1023,16 +1075,13 @@
           arcGrad.addColorStop(0.45, light ? 'rgba(37, 99, 235, 0.90)' : 'rgba(56, 189, 248, 0.95)');
           arcGrad.addColorStop(1, '#FBBF24');
 
+          const qx = pt.sx + (pt.cx - pt.sx) * flyT;
+          const qy = pt.sy + (pt.cy - pt.sy) * flyT;
           ctx.strokeStyle = arcGrad;
           ctx.lineWidth = 2.6;
           ctx.beginPath();
-          const steps = 36;
-          for (let i = 0; i <= steps; i++) {
-            const st = (i / steps) * flyT;
-            const sp = getFlightPoint(st, targetPlanet);
-            if (i === 0) ctx.moveTo(sp.x, sp.y);
-            else ctx.lineTo(sp.x, sp.y);
-          }
+          ctx.moveTo(pt.sx, pt.sy);
+          ctx.quadraticCurveTo(qx, qy, pt.x, pt.y);
           ctx.stroke();
         }
         ctx.restore();
@@ -1115,7 +1164,8 @@
         const pt = particles[i];
         pt.life -= dt;
         if (pt.life <= 0) {
-          particles.splice(i, 1);
+          particles[i] = particles[particles.length - 1];
+          particles.pop();
           continue;
         }
         pt.x += pt.vx * dt;
@@ -1234,8 +1284,10 @@
       init() {
         canvas = document.getElementById('space-canvas');
         if (!canvas) return;
-        ctx = canvas.getContext('2d');
-        sprites = loadSprites();
+        ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+        sprites = loadSprites((name, img) => {
+          if (name !== 'spaceship') getGradedSprite(name, img);
+        });
         resize();
         window.addEventListener('resize', resize);
         if (!rafId) rafId = requestAnimationFrame(frame);

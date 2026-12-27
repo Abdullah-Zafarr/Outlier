@@ -119,11 +119,33 @@ body.is-launching .dive-hud {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-10px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition: opacity 280ms ease, transform 280ms var(--ease);
+}
+
+body.is-launching .solar-ruler,
+body.is-launching .flight-banner,
+body.is-launching .final-summary-intro {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.is-launching .flight-banner,
+body.is-launching .final-summary-intro {
+  background: rgba(8, 10, 16, 0.88);
+}
+
+[data-theme="light"] body.is-launching .flight-banner,
+[data-theme="light"] body.is-launching .final-summary-intro,
+body.is-launching [data-theme="light"] .flight-banner,
+body.is-launching [data-theme="light"] .final-summary-intro {
+  background: rgba(248, 250, 252, 0.92);
 }
 
 .site-header,
 .dive-hud {
+  will-change: transform, opacity;
   transition: opacity 280ms ease, transform 280ms var(--ease);
 }
 
@@ -1103,6 +1125,7 @@ svg {
 
 .question-card {
   position: relative;
+  will-change: transform, opacity;
   overflow: hidden;
   width: min(560px, 100%);
   padding: 36px 34px;

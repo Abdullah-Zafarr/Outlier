@@ -6,7 +6,7 @@ Built for Web Technologies (Semester III), Department of Computer Science, NASTP
 
 ## Features
 
-- **Six game modes (40 prompts total):** Mixed Dive (all topics shuffled) plus Geography, General Knowledge, Movies, Sports, and History.
+- **Six game modes (60 prompts total):** Mixed Dive (all topics shuffled) plus Geography, General Knowledge, Movies, Sports, and History (12 prompts each, including 20 clever prompts documented in `docs/CLEVER_QUESTIONS.md`).
 - **Three difficulty levels:**
   - **Easy:** 25s timer, category hint, smart spell-check, `1.0x` multiplier.
   - **Medium:** 18s timer, no hints, smart spell-check, `1.25x` multiplier.
@@ -64,9 +64,12 @@ Override defaults in `config/database.php` and `config/ai.php` with:
 
 ## Reseeding the Question Bank
 
-- Export standalone `database/seed.sql` only: `C:\xampp\php\php.exe database/setup.php --export-sql`
+- Export standalone `database/seed.sql` and additive `database/add_clever_questions.sql`: `C:\xampp\php\php.exe database/setup.php --export-sql`
+- Add missing modes, questions, answers, and aliases without wiping data (keeps players, sessions, and AI-cached answers): `C:\xampp\php\php.exe database/setup.php --sync`
 - Rebuild questions and answers: `C:\xampp\php\php.exe database/setup.php --reseed`
 - Drop and recreate all tables: `C:\xampp\php\php.exe database/setup.php --reset-all`
+
+For live cloud MySQL (TiDB Cloud on Vercel), run `database/add_clever_questions.sql` in the SQL Editor (or run `php database/setup.php --sync` with `OUTLIER_DB_*` environment variables set). Vercel does not execute `database/setup.php` during deployment.
 
 ## Project Structure
 
@@ -80,9 +83,12 @@ outlier/
 │   └── ai.local.example.php          # Template for local Groq API key
 ├── database/
 │   ├── schema.sql                    # Database schema (MariaDB 10.4+ / MySQL 8+)
-│   ├── seed_data.php                 # 5 modes + Mixed Dive, 40 questions, rarity scores, aliases
-│   ├── seed.sql                      # Generated phpMyAdmin-ready SQL seed
-│   └── setup.php                     # Idempotent CLI schema, migration, and seed runner
+│   ├── seed_data.php                 # 5 modes + Mixed Dive, 60 questions, rarity scores, aliases
+│   ├── seed.sql                      # Generated phpMyAdmin-ready full SQL seed
+│   ├── add_clever_questions.sql      # Idempotent additive SQL for the 20 clever questions
+│   └── setup.php                     # Idempotent CLI schema, migration, sync, and seed runner
+├── docs/
+│   └── CLEVER_QUESTIONS.md           # Curated list of the 20 clever questions and anchors
 ├── backend/lib/
 │   ├── Normalizer.php                # Accent, punctuation, and article normalizer
 │   ├── AiRarityEvaluator.php         # Groq AI hybrid rarity judge + gibberish pre-filter
